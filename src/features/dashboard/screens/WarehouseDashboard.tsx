@@ -53,7 +53,7 @@ const navigateToWarehouseScreen = (navigation: any, screen: string) => {
     const state = currentNav.getState?.();
     const routeNames: string[] = state?.routeNames || [];
     if (routeNames.includes('Warehouse')) {
-      currentNav.navigate('Warehouse', { screen });
+      currentNav.navigate('Warehouse', { initial: false, screen });
       return;
     }
     currentNav = currentNav.getParent?.();

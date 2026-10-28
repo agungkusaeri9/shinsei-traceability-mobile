@@ -20,11 +20,7 @@ const normalizePoItem = (item: OrderPoApiItem, index: number): OrderPoItem => {
   return {
     id: item.id ?? index,
     poNumber:
-      item.poNumber ??
-      item['po-Number'] ??
-      item.po_number ??
-      item.name ??
-      '',
+      item.poNumber ?? item['po-Number'] ?? item.po_number ?? item.name ?? '',
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
@@ -45,39 +41,20 @@ const normalizeBoxItem = (item: BoxApiItem, index: number): BoxItem => {
 };
 
 /**
- * GET /api/orderpos
+ * GET /api/OrderPOs?Search={search}
  * Returns list of PO numbers / Order PO items
  */
-export const getPoNumbers = async (): Promise<OrderPoItem[]> => {
-  try {
-    const response = await httpClient.get<ApiResponse<OrderPoApiItem[]>>(
-      API_ENDPOINTS.ORDER_POS,
-    );
-    const rawData = response.data.data;
+export const getPoNumbers = async (search = ''): Promise<OrderPoItem[]> => {
+  const normalizedSearch = search.trim();
+  const response = await httpClient.get<ApiResponse<OrderPoApiItem[]>>(
+    API_ENDPOINTS.ORDER_POS,
+    normalizedSearch ? { params: { Search: normalizedSearch } } : undefined,
+  );
+  const rawData = response.data.data;
 
-    if (Array.isArray(rawData)) {
-      return rawData
-        .map(normalizePoItem)
-        .filter(item => Boolean(item.poNumber));
-    }
-  } catch (error) {
-    // Fallback to legacy endpoint if /orderpos fails
-    try {
-      const response = await httpClient.get<ApiResponse<OrderPoApiItem[]>>(
-        API_ENDPOINTS.PO_NUMBER,
-      );
-      const rawData = response.data.data;
-      if (Array.isArray(rawData)) {
-        return rawData
-          .map(normalizePoItem)
-          .filter(item => Boolean(item.poNumber));
-      }
-    } catch {
-      throw error;
-    }
-  }
-
-  return [];
+  return Array.isArray(rawData)
+    ? rawData.map(normalizePoItem).filter(item => Boolean(item.poNumber))
+    : [];
 };
 
 /**
@@ -99,7 +76,7 @@ export const getBoxesByPo = async (poNumber: string): Promise<BoxItem[]> => {
     // Fallback to legacy endpoint GET /po-Number/{poNumber}
     try {
       const response = await httpClient.get<ApiResponse<LegacyBoxesData>>(
-        `${API_ENDPOINTS.PO_NUMBER}/${encodeURIComponent(poNumber)}`
+        `${API_ENDPOINTS.PO_NUMBER}/${encodeURIComponent(poNumber)}`,
       );
       const boxes = response.data.data.box || response.data.data.boxes || [];
       if (Array.isArray(boxes)) {

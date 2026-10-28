@@ -11,8 +11,8 @@ export const useLogin = () => {
   const { setAuth, isLoading, setLoading } = useAuth();
 
   const [form, setForm] = useState<LoginFormValues>({
-    username: 'superadmin', // 'superadmin'
-    password: 'password', // 'password'
+    username: '', // 'superadmin'
+    password: '', // 'password'
   });
 
   const [errors, setErrors] = useState<LoginFormErrors>({});

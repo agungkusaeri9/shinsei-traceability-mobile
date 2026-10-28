@@ -1,12 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
-import {
-  CheckCircle2,
-  ClipboardCheck,
-  PackageCheck,
-  PackagePlus,
-  PackageSearch,
-} from 'lucide-react-native';
+import { PackageSearch } from 'lucide-react-native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
 import { AppTabParamList } from '../../../types';
@@ -62,52 +56,10 @@ const AdminDashboard: React.FC<Props> = ({ navigation }) => {
     setRefreshing(false);
   }, [loadData]);
 
-  const navigateToQaScreen = (screen: string) => {
-    let nav = navigation as any;
-    while (nav) {
-      const routeNames: string[] = nav.getState?.()?.routeNames || [];
-      if (routeNames.includes(screen)) { nav.navigate(screen); return; }
-      nav = nav.getParent?.();
-    }
-    try {
-      (navigation as any).navigate('QAAssy', { screen });
-    } catch {
-      (navigation as any).navigate(screen);
-    }
-  };
-
   const renderHeader = () => (
     <View>
-      {/* ── QA Assy Quick Actions ─────────────────────── */}
+      {/* ── Admin Quick Actions ───────────────────────── */}
       <Text style={styles.sectionTitle}>Quick Actions</Text>
-      <View style={styles.actionsRow}>
-        <QuickActionCard
-          title="Acceptance"
-          color={colors.indigo}
-          icon={<PackageCheck color={colors.indigo} size={22} />}
-          onPress={() => navigateToQaScreen('QaAcceptance')}
-        />
-        <QuickActionCard
-          title="Register"
-          color={colors.indigo}
-          icon={<ClipboardCheck color={colors.indigo} size={22} />}
-          onPress={() => navigateToQaScreen('QaRegister')}
-        />
-      </View>
-      <View style={styles.actionsRow}>
-        <QuickActionCard
-          title="Add Part"
-          color={colors.orange}
-          icon={<PackagePlus color={colors.orange} size={22} />}
-          onPress={() => navigateToQaScreen('QaAddPart')}
-        />
-        <QuickActionCard
-          title="Finish"
-          color={colors.success}
-          icon={<CheckCircle2 color={colors.success} size={22} />}
-          onPress={() => navigateToQaScreen('QaFinish')}
-        />
-      </View>
       <View style={styles.actionsRow}>
         <QuickActionCard
           title="Check STK"

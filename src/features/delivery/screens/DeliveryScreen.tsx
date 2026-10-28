@@ -53,6 +53,7 @@ const DeliveryScreen: React.FC<Props> = ({ navigation }) => {
     handleRemoveScannedBox,
     handleSubmitDelivery,
     handleDropdownToggle,
+    handlePoSearchChange,
     isBoxScanned,
   } = useDeliveryFlow();
 
@@ -116,6 +117,7 @@ const DeliveryScreen: React.FC<Props> = ({ navigation }) => {
                   searchPlaceholder="Cari PO Number..."
                   clearable
                   onToggle={handleDropdownToggle}
+                  onSearchChange={handlePoSearchChange}
                 />
 
                 {poList.length === 0 ? (
@@ -123,7 +125,7 @@ const DeliveryScreen: React.FC<Props> = ({ navigation }) => {
                     <PackageCheck color={colors.textMuted} size={36} />
                     <Text style={styles.emptyTitle}>Tidak Ada Data PO</Text>
                     <Text style={styles.emptySubtitle}>
-                      Belum ada data PO Number dari endpoint /api/orderpos.
+                      Belum ada data PO Number dari endpoint /api/OrderPOs.
                     </Text>
                     <TouchableOpacity
                       style={styles.retryButton}

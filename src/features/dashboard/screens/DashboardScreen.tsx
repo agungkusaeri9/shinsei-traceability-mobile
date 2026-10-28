@@ -6,6 +6,7 @@ import AdminDashboard from './AdminDashboard';
 import SuperAdminDashboard from './SuperAdminDashboard';
 import WarehouseDashboard from './WarehouseDashboard';
 import SmtDashboard from './SmtDashboard';
+import { APP_ROLES, normalizeRole } from '../../../navigation/roleAccess';
 
 type Props = {
   navigation: BottomTabNavigationProp<AppTabParamList, 'Dashboard'>;
@@ -17,18 +18,20 @@ type Props = {
  */
 const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
-  const role = user?.role.toLowerCase() ?? '';
-  console.log('DashboardScreen: user role:', role);
+  const role = normalizeRole(user?.role);
 
   switch (role) {
-    case 'superadmin':
+    case APP_ROLES.superadmin:
       return <SuperAdminDashboard navigation={navigation} />;
-    case 'wh':
+    case APP_ROLES.warehouse:
+    case APP_ROLES.warehouseLeader:
       return <WarehouseDashboard navigation={navigation} />;
-    case 'smt':
+    case APP_ROLES.smt:
       return <SmtDashboard navigation={navigation} />;
-    default:
+    case APP_ROLES.admin:
       return <AdminDashboard navigation={navigation} />;
+    default:
+      return null;
   }
 };
 

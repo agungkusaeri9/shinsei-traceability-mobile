@@ -45,6 +45,7 @@ import SmtHomeScreen from '../features/smt/screens/SmtHomeScreen';
 import DeliveryScreen from '../features/delivery/screens/DeliveryScreen';
 import SettingsScreen from '../features/auth/screens/SettingsScreen';
 import SettingsHomeScreen from '../features/profile/screens/SettingsHomeScreen';
+import { getRoleAccess } from './roleAccess';
 
 const Tab = createBottomTabNavigator<AppTabParamList>();
 const WarehouseStack = createNativeStackNavigator<WarehouseStackParamList>();
@@ -54,15 +55,19 @@ const QaAssyStack = createNativeStackNavigator<QaAssyStackParamList>();
 const DeliveryStack = createNativeStackNavigator<DeliveryStackParamList>();
 const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 
-const HIDDEN_TAB = { tabBarItemStyle: { display: 'none' as const } };
-
 function WarehouseNavigator() {
   return (
-    <WarehouseStack.Navigator screenOptions={{ headerShown: false }}>
+    <WarehouseStack.Navigator
+      initialRouteName="WarehouseHome"
+      screenOptions={{ headerShown: false }}
+    >
       <WarehouseStack.Screen name="WarehouseHome" component={WarehouseScreen} />
       <WarehouseStack.Screen name="StockIn" component={StockInScreen} />
       <WarehouseStack.Screen name="StockOut" component={StockOutScreen} />
-      <WarehouseStack.Screen name="PartAcceptance" component={PartAcceptanceScreen} />
+      <WarehouseStack.Screen
+        name="PartAcceptance"
+        component={PartAcceptanceScreen}
+      />
     </WarehouseStack.Navigator>
   );
 }
@@ -79,7 +84,10 @@ function AreaNavigator() {
       {/* <AreaStack.Screen name="Register" component={RegisterScreen} /> */}
       <AreaStack.Screen name="StockIn" component={StockInScreen} />
       <AreaStack.Screen name="StockOut" component={StockOutScreen} />
-      <AreaStack.Screen name="PartAcceptance" component={PartAcceptanceScreen} />
+      <AreaStack.Screen
+        name="PartAcceptance"
+        component={PartAcceptanceScreen}
+      />
       <AreaStack.Screen name="SmtDashboard" component={AreaSmtDashboard} />
       <AreaStack.Screen name="SmtHome" component={AreaSmtDashboard} />
       <AreaStack.Screen name="PartRegister" component={PartRegisterScreen} />
@@ -98,7 +106,10 @@ function AreaNavigator() {
 
 function SmtNavigator() {
   return (
-    <SmtStack.Navigator screenOptions={{ headerShown: false }}>
+    <SmtStack.Navigator
+      initialRouteName="SmtHome"
+      screenOptions={{ headerShown: false }}
+    >
       <SmtStack.Screen name="SmtHome" component={SmtHomeScreen} />
       <SmtStack.Screen name="PartRegister" component={PartRegisterScreen} />
       <SmtStack.Screen name="PartChanging" component={PartChangingScreen} />
@@ -110,7 +121,10 @@ function SmtNavigator() {
 
 function QaAssyNavigator() {
   return (
-    <QaAssyStack.Navigator screenOptions={{ headerShown: false }}>
+    <QaAssyStack.Navigator
+      initialRouteName="QaAssyHome"
+      screenOptions={{ headerShown: false }}
+    >
       <QaAssyStack.Screen name="QaAssyHome" component={QaAssyHomeScreen} />
       <QaAssyStack.Screen name="QaRegister" component={QaRegisterScreen} />
       <QaAssyStack.Screen name="QaAddPart" component={QaAddPartScreen} />
@@ -122,7 +136,10 @@ function QaAssyNavigator() {
 
 function DeliveryNavigator() {
   return (
-    <DeliveryStack.Navigator screenOptions={{ headerShown: false }}>
+    <DeliveryStack.Navigator
+      initialRouteName="DeliveryHome"
+      screenOptions={{ headerShown: false }}
+    >
       <DeliveryStack.Screen name="DeliveryHome" component={DeliveryScreen} />
     </DeliveryStack.Navigator>
   );
@@ -175,17 +192,7 @@ function ProfileNavigator() {
 
 const AppNavigator: React.FC = () => {
   const { user } = useAuth();
-  const role = user?.role ?? '';
-  const roleLower = role.toLowerCase();
-  const isSuperadmin = roleLower === 'superadmin';
-  const isWarehouse = roleLower === 'wh' || roleLower === 'warehouse';
-  const isSmt = roleLower === 'smt';
-  const isQaAssy =
-    roleLower === 'qa' ||
-    roleLower === 'assy' ||
-    roleLower === 'qa_assy' ||
-    roleLower === 'qa&assy';
-  const isDelivery = roleLower === 'delivery';
+  const access = getRoleAccess(user?.role);
 
   return (
     <Tab.Navigator
@@ -193,61 +200,62 @@ const AppNavigator: React.FC = () => {
         headerShown: false,
       }}
     >
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        options={{
-          title: 'Dashboard',
-          tabBarIcon: DashboardIcon,
-        }}
-      />
+      {access.dashboard && (
+        <Tab.Screen
+          name="Dashboard"
+          component={DashboardScreen}
+          options={{
+            title: 'Dashboard',
+            tabBarIcon: DashboardIcon,
+          }}
+        />
+      )}
 
-      {/* Area - stack navigator, shown for superadmin */}
-      <Tab.Screen
-        name="Area"
-        component={AreaNavigator}
-        options={{
-          title: 'Area',
-          tabBarIcon: AreaIcon,
-          ...(isSuperadmin ? {} : HIDDEN_TAB),
-        }}
-      />
+      {access.area && (
+        <Tab.Screen
+          name="Area"
+          component={AreaNavigator}
+          options={{
+            title: 'Area',
+            tabBarIcon: AreaIcon,
+          }}
+        />
+      )}
 
-      {/* Warehouse - uses stack navigator, shown for warehouse role */}
-      <Tab.Screen
-        name="Warehouse"
-        component={WarehouseNavigator}
-        options={{
-          title: 'Warehouse',
-          tabBarIcon: WarehouseTabIcon,
-          ...(isWarehouse ? {} : HIDDEN_TAB),
-        }}
-      />
+      {access.warehouse && (
+        <Tab.Screen
+          name="Warehouse"
+          component={WarehouseNavigator}
+          options={{
+            title: 'Warehouse',
+            tabBarIcon: WarehouseTabIcon,
+          }}
+        />
+      )}
 
-      {/* SMT - uses stack navigator, shown for smt role */}
-      <Tab.Screen
-        name="SMT"
-        component={SmtNavigator}
-        options={{
-          title: 'SMT',
-          tabBarIcon: SmtTabIcon,
-          ...(isSmt ? {} : HIDDEN_TAB),
-        }}
-      />
+      {access.smt && (
+        <Tab.Screen
+          name="SMT"
+          component={SmtNavigator}
+          options={{
+            title: 'SMT',
+            tabBarIcon: SmtTabIcon,
+          }}
+        />
+      )}
 
-      {/* QA & Assy - stack navigator */}
-      <Tab.Screen
-        name="QAAssy"
-        component={QaAssyNavigator}
-        options={{
-          title: 'QA & Assy',
-          tabBarIcon: QaAssyTabIcon,
-          ...(isQaAssy ? {} : HIDDEN_TAB),
-        }}
-      />
+      {access.qaAssy && (
+        <Tab.Screen
+          name="QAAssy"
+          component={QaAssyNavigator}
+          options={{
+            title: 'QA & Assy',
+            tabBarIcon: QaAssyTabIcon,
+          }}
+        />
+      )}
 
-      {/* Delivery - hanya untuk role delivery (bukan di tab superadmin, akses via Area navigator) */}
-      {isDelivery && (
+      {access.delivery && (
         <Tab.Screen
           name="Delivery"
           component={DeliveryNavigator}

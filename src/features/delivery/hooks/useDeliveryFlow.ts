@@ -35,23 +35,63 @@ export const useDeliveryFlow = () => {
   const scannedBoxesRef = useRef<string[]>([]);
   const isDropdownOpenRef = useRef(false);
   const poRequestIdRef = useRef(0);
+  const poListRequestIdRef = useRef(0);
+  const poSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanBusyRef = useRef(false);
   const submitBusyRef = useRef(false);
 
   const loadPoList = useCallback(async () => {
+    if (poSearchTimeoutRef.current) {
+      clearTimeout(poSearchTimeoutRef.current);
+    }
+
+    const requestId = ++poListRequestIdRef.current;
     setIsLoadingPoList(true);
     try {
-      setPoList(await getPoNumbers());
+      const poNumbers = await getPoNumbers();
+      if (requestId === poListRequestIdRef.current) {
+        setPoList(poNumbers);
+      }
     } catch (error) {
-      showError(getErrorMessage(error, 'Gagal mengambil daftar PO Number'));
+      if (requestId === poListRequestIdRef.current) {
+        showError(getErrorMessage(error, 'Gagal mengambil daftar PO Number'));
+      }
     } finally {
-      setIsLoadingPoList(false);
+      if (requestId === poListRequestIdRef.current) {
+        setIsLoadingPoList(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     loadPoList().catch(() => undefined);
+
+    return () => {
+      if (poSearchTimeoutRef.current) {
+        clearTimeout(poSearchTimeoutRef.current);
+      }
+    };
   }, [loadPoList]);
+
+  const handlePoSearchChange = useCallback((search: string) => {
+    if (poSearchTimeoutRef.current) {
+      clearTimeout(poSearchTimeoutRef.current);
+    }
+
+    const requestId = ++poListRequestIdRef.current;
+    poSearchTimeoutRef.current = setTimeout(async () => {
+      try {
+        const poNumbers = await getPoNumbers(search);
+        if (requestId === poListRequestIdRef.current) {
+          setPoList(poNumbers);
+        }
+      } catch (error) {
+        if (requestId === poListRequestIdRef.current) {
+          showError(getErrorMessage(error, 'Gagal mencari PO Number'));
+        }
+      }
+    }, 400);
+  }, []);
 
   const poDropdownOptions = useMemo<DeliveryPoOption[]>(
     () => poList.map(po => ({ id: po.poNumber, label: po.poNumber })),
@@ -280,6 +320,7 @@ export const useDeliveryFlow = () => {
     handleRemoveScannedBox,
     handleSubmitDelivery,
     handleDropdownToggle,
+    handlePoSearchChange,
     isBoxScanned,
   };
 };

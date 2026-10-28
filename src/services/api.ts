@@ -65,6 +65,6 @@ export const API_ENDPOINTS = {
 
   // Delivery & PO
   PO_NUMBER: '/po-Number',
-  ORDER_POS: '/orderpos',
+  ORDER_POS: '/OrderPOs',
   BOXES_BY_PO: '/boxes/by-po',
 } as const;

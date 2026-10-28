@@ -127,10 +127,35 @@ const WarehouseScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* ── Menu Gudang ──────────────────────────────── */}
         <Text style={styles.sectionTitle}>Menu Gudang</Text>
-        <View style={styles.actionsRow}>
+        <View style={styles.actionsGrid}>
           <TouchableOpacity
             activeOpacity={0.7}
-            style={[styles.actionCard, { borderColor: `${colors.success}30` }]}
+            style={[
+              styles.actionCard,
+              styles.primaryActionCard,
+              { borderColor: `${colors.primary}30` },
+            ]}
+            onPress={() => navigation.navigate('PartAcceptance')}
+          >
+            <View
+              style={[
+                styles.actionIconBadge,
+                { backgroundColor: `${colors.primary}20` },
+              ]}
+            >
+              <ClipboardCheck color={colors.primary} size={28} />
+            </View>
+            <Text style={styles.actionTitle}>Part Acceptance</Text>
+            <Text style={styles.actionDesc}>Terima part</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={[
+              styles.actionCard,
+              styles.secondaryActionCard,
+              { borderColor: `${colors.success}30` },
+            ]}
             onPress={() => navigation.navigate('StockIn')}
           >
             <View
@@ -147,7 +172,11 @@ const WarehouseScreen: React.FC<Props> = ({ navigation }) => {
 
           <TouchableOpacity
             activeOpacity={0.7}
-            style={[styles.actionCard, { borderColor: `${colors.orange}30` }]}
+            style={[
+              styles.actionCard,
+              styles.secondaryActionCard,
+              { borderColor: `${colors.orange}30` },
+            ]}
             onPress={() => navigation.navigate('StockOut')}
           >
             <View
@@ -160,23 +189,6 @@ const WarehouseScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <Text style={styles.actionTitle}>Stock Out</Text>
             <Text style={styles.actionDesc}>Proses keluar</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={[styles.actionCard, { borderColor: `${colors.primary}30` }]}
-            onPress={() => navigation.navigate('PartAcceptance')}
-          >
-            <View
-              style={[
-                styles.actionIconBadge,
-                { backgroundColor: `${colors.primary}20` },
-              ]}
-            >
-              <ClipboardCheck color={colors.primary} size={28} />
-            </View>
-            <Text style={styles.actionTitle}>Part Acceptance</Text>
-            <Text style={styles.actionDesc}>Terima part</Text>
           </TouchableOpacity>
         </View>
 
@@ -282,9 +294,13 @@ const styles = StyleSheet.create({
   },
 
   // Actions
-  actionsRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+  actionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 20,
+  },
   actionCard: {
-    flex: 1,
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 20,
@@ -292,6 +308,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     ...shadows.md,
   },
+  primaryActionCard: { width: '100%' },
+  secondaryActionCard: { flexBasis: '45%', flexGrow: 1 },
   actionIconBadge: {
     width: 56,
     height: 56,

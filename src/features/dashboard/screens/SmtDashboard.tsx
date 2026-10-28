@@ -46,6 +46,8 @@ const mockActivities: Activity[] = [
   },
 ];
 
+const ActivitySeparator = () => <View style={styles.separator} />;
+
 const navigateToSmtScreen = (navigation: any, screen: string) => {
   if (!navigation || typeof navigation.navigate !== 'function') return;
 
@@ -67,7 +69,7 @@ const navigateToSmtScreen = (navigation: any, screen: string) => {
     const state = currentNav.getState?.();
     const routeNames: string[] = state?.routeNames || [];
     if (routeNames.includes('SMT')) {
-      currentNav.navigate('SMT', { screen });
+      currentNav.navigate('SMT', { initial: false, screen });
       return;
     }
     currentNav = currentNav.getParent?.();
@@ -203,7 +205,7 @@ const SmtDashboard: React.FC<Props> = ({
         keyExtractor={item => item.id}
         renderItem={({ item }) => <ActivityItem activity={item} />}
         ListHeaderComponent={renderHeader}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={ActivitySeparator}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={

@@ -15,6 +15,7 @@ import Button from '../../../components/Button';
 import { Cog, User } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useProfileFlow } from '../hooks/useProfileFlow';
+import { APP_VERSION } from '../../../config/appVersion';
 
 type Props = {
   navigation: NativeStackNavigationProp<ProfileStackParamList, 'ProfileHome'>;
@@ -96,7 +97,7 @@ const ProfileScreen: React.FC<Props> = ({ navigation }) => {
           style={styles.logoutBtn}
         />
 
-        <Text style={styles.version}>Versi 1.0.0</Text>
+        <Text style={styles.version}>Versi {APP_VERSION}</Text>
       </ScrollView>
 
       {/* Logout Confirmation Modal */}

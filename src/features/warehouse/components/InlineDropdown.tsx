@@ -25,6 +25,7 @@ type Props = {
   required?: boolean;
   clearable?: boolean;
   onToggle?: (isOpen: boolean) => void;
+  onSearchChange?: (value: string) => void;
 };
 
 /**
@@ -41,6 +42,7 @@ const InlineDropdown: React.FC<Props> = ({
   required = false,
   clearable = false,
   onToggle,
+  onSearchChange,
 }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -56,12 +58,16 @@ const InlineDropdown: React.FC<Props> = ({
     const next = !open;
     setOpen(next);
     onToggle?.(next);
-    if (!next) setSearch('');
+    if (!next) {
+      setSearch('');
+      onSearchChange?.('');
+    }
   };
 
   const handleSelect = (id: string) => {
     setOpen(false);
     setSearch('');
+    onSearchChange?.('');
     onToggle?.(false);
     onSelect(id);
   };
@@ -69,6 +75,12 @@ const InlineDropdown: React.FC<Props> = ({
   const handleClear = () => {
     onSelect('');
     setSearch('');
+    onSearchChange?.('');
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    onSearchChange?.(value);
   };
 
   const selectedLabel = options.find(o => o.id === selectedValue)?.label;
@@ -112,7 +124,7 @@ const InlineDropdown: React.FC<Props> = ({
             placeholder={searchPlaceholder}
             placeholderTextColor={colors.textMuted}
             value={search}
-            onChangeText={setSearch}
+            onChangeText={handleSearchChange}
           />
           <ScrollView
             style={styles.dropdownList}
