@@ -13,10 +13,10 @@ import {
   ScanBarcode,
   CheckCircle2,
   Circle,
-  X,
   MapPin,
   Cpu,
   Layers,
+  AlertCircle,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -31,6 +31,7 @@ import FinishedView from '../../../components/FinishedView';
 import FlowStepIndicator from '../../../components/FlowStepIndicator';
 import AvailableStkModal from '../components/AvailableStkModal';
 import ProductSelectionList from '../components/ProductSelectionList';
+import { smtProcessColors } from '../constants/processColors';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'PartRegister'>;
@@ -62,21 +63,26 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
     handleReset,
   } = useSmtPartRegisterFlow();
 
+  const navigateBackToSmt = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
+    navigation.navigate('SmtHome');
+  };
+
   return (
     <View style={styles.container}>
       <SmtHeader
         title="Part Register"
         subtitle={headerSubtitle}
-        icon={<ClipboardList color={colors.primary} size={18} />}
+        icon={<ClipboardList color={smtProcessColors.register.accent} size={18} />}
+        iconBgColor={smtProcessColors.register.badgeBackground}
         onBack={() =>
           step === 'scan_lot'
-            ? navigation.canGoBack()
-              ? navigation.goBack()
-              : navigation.navigate('SmtHome')
+            ? navigateBackToSmt()
             : handleReset()
-        }
-        rightSlot={
-          step !== 'scan_lot' ? <X color={colors.textInverse} size={24} /> : undefined
         }
       />
 
@@ -121,6 +127,27 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
               />
             )}
           </ScrollView>
+        )}
+
+        {/* Empty order details */}
+        {step === 'empty_details' && (
+          <View style={styles.emptyDetailsContainer}>
+            <View style={styles.emptyDetailsIcon}>
+              <AlertCircle color={colors.danger} size={48} />
+            </View>
+            <Text style={styles.emptyDetailsTitle}>
+              Detail SMT Tidak Ditemukan
+            </Text>
+            <Text style={styles.emptyDetailsDescription}>
+              Data SMT untuk Lot Number {lotNumber} tidak tersedia.
+              Pastikan seluruh STK sudah tersedia sebelum melanjutkan Part Register.
+            </Text>
+            <Button
+              title="Coba Lot Number Lain"
+              onPress={handleReset}
+              style={styles.emptyDetailsButton}
+            />
+          </View>
         )}
 
         {/* Step 2: Scan Product Select */}
@@ -352,6 +379,40 @@ const styles = StyleSheet.create({
 
   loadingField: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16 },
   loadingText: { fontSize: 13, color: colors.textMuted },
+
+  emptyDetailsContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  emptyDetailsIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: `${colors.danger}12`,
+    marginBottom: 20,
+  },
+  emptyDetailsTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  emptyDetailsDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 24,
+  },
+  emptyDetailsButton: {
+    width: '100%',
+    paddingVertical: 12,
+  },
 
   detailCard: {
     backgroundColor: colors.surface,

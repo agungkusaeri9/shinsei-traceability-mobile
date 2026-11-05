@@ -20,7 +20,7 @@ import {
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { WarehouseStackParamList } from '../../../types';
-import { colors, shadows } from '../../../theme';
+import { colors, pageHeaderLayout, shadows } from '../../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   StatCardsSkeleton,
@@ -54,7 +54,12 @@ const WarehouseScreen: React.FC<Props> = ({ navigation }) => {
       />
 
       {/* ── Header ─────────────────────────────────────── */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + pageHeaderLayout.topSpacing },
+        ]}
+      >
         <View>
           <Text style={styles.greeting}>Warehouse</Text>
           <Text style={styles.subtitle}>Halo, {user?.name ?? 'Admin'}</Text>
@@ -241,8 +246,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: pageHeaderLayout.horizontalPadding,
+    paddingBottom: pageHeaderLayout.bottomPadding,
     backgroundColor: colors.headerWarehouse,
     ...shadows.md,
   },

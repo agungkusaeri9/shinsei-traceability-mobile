@@ -7,7 +7,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, shadows } from '../../../theme';
+import { colors, pageHeaderLayout, shadows } from '../../../theme';
 import { useAuth } from '../../../hooks/useAuth';
 
 // ─── Variant config ───────────────────────────────────────────────────────────
@@ -29,6 +29,11 @@ const headerConfig: Record<
     bg: colors.headerAlt,
     accent: colors.indigo,
     label: 'Super Admin',
+  },
+  ppic: {
+    bg: colors.headerAlt,
+    accent: colors.indigo,
+    label: 'PPIC',
   },
   wh: {
     bg: colors.headerWarehouse,
@@ -64,15 +69,22 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       <View
         style={[
           styles.header,
-          { paddingTop: insets.top + 16, backgroundColor: bg },
+          {
+            paddingTop: insets.top + pageHeaderLayout.topSpacing,
+            backgroundColor: bg,
+          },
         ]}
       >
         <View style={styles.headerLeft}>
           <Text style={styles.greeting}>Selamat datang,</Text>
-          <Text style={styles.username}>{user?.name ?? 'User'}</Text>
-          <View style={[styles.roleBadge, { backgroundColor: `${accent}30` }]}>
-            <View style={[styles.roleDot, { backgroundColor: accent }]} />
-            <Text style={[styles.roleText, { color: accent }]}>{label}</Text>
+          <View style={styles.identityRow}>
+            <Text style={styles.username} numberOfLines={1}>
+              {user?.name ?? 'User'}
+            </Text>
+            <View style={[styles.roleBadge, { backgroundColor: `${accent}30` }]}>
+              <View style={[styles.roleDot, { backgroundColor: accent }]} />
+              <Text style={[styles.roleText, { color: accent }]}>{label}</Text>
+            </View>
           </View>
         </View>
 
@@ -93,17 +105,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: pageHeaderLayout.horizontalPadding,
+    paddingBottom: pageHeaderLayout.bottomPadding,
     ...shadows.md,
   },
   headerLeft: { flex: 1 },
   greeting: { fontSize: 14, color: colors.textHeaderMuted },
+  identityRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginTop: 2,
+  },
   username: {
+    flexShrink: 1,
     fontSize: 20,
     fontWeight: '700',
     color: colors.textInverse,
-    marginTop: 2,
   },
   roleBadge: {
     flexDirection: 'row',
@@ -112,7 +129,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
-    marginTop: 8,
+    marginLeft: 8,
   },
   roleDot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
   roleText: { fontSize: 11, fontWeight: '700' },

@@ -31,9 +31,13 @@ import { navigateToCheckStk } from '../../../navigation/navigationHelpers';
 
 type Props = {
   navigation: BottomTabNavigationProp<AppTabParamList, 'Dashboard'>;
+  headerVariant?: 'superadmin' | 'ppic';
 };
 
-const SuperAdminDashboard: React.FC<Props> = ({ navigation }) => {
+const SuperAdminDashboard: React.FC<Props> = ({
+  navigation,
+  headerVariant = 'superadmin',
+}) => {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [trackingSummary, setTrackingSummary] =
@@ -126,7 +130,7 @@ const SuperAdminDashboard: React.FC<Props> = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <DashboardHeader
-        variant="superadmin"
+        variant={headerVariant}
         onProfilePress={() => navigation.navigate('Profile')}
       />
 

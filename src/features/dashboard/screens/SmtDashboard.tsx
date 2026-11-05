@@ -16,6 +16,7 @@ import DashboardCard from '../components/DashboardCard';
 import QuickActionCard from '../components/QuickActionCard';
 import ActivityItem, { Activity } from '../components/ActivityItem';
 import { navigateToCheckStk } from '../../../navigation/navigationHelpers';
+import { smtProcessColors } from '../../smt/constants/processColors';
 
 type Props = {
   navigation: any;
@@ -103,28 +104,28 @@ const SmtDashboard: React.FC<Props> = ({
       <View style={styles.statsRow}>
         <QuickActionCard
           title="Acceptance"
-          color={colors.primary}
-          icon={<PackageCheck color={colors.primary} size={22} />}
+          color={smtProcessColors.acceptance.accent}
+          icon={<PackageCheck color={smtProcessColors.acceptance.accent} size={22} />}
           onPress={() => navigateToSmtScreen(navigation, 'SmtAcceptance')}
         />
         <QuickActionCard
           title="Part Register"
-          color={colors.primary}
-          icon={<ClipboardList color={colors.primary} size={22} />}
+          color={smtProcessColors.register.accent}
+          icon={<ClipboardList color={smtProcessColors.register.accent} size={22} />}
           onPress={() => navigateToSmtScreen(navigation, 'PartRegister')}
         />
       </View>
       <View style={styles.statsRow}>
         <QuickActionCard
           title="Part Changing"
-          color={colors.orange}
-          icon={<ArrowLeftRight color={colors.orange} size={22} />}
+          color={smtProcessColors.changing.accent}
+          icon={<ArrowLeftRight color={smtProcessColors.changing.accent} size={22} />}
           onPress={() => navigateToSmtScreen(navigation, 'PartChanging')}
         />
         <QuickActionCard
           title="Finish"
-          color={colors.success}
-          icon={<CheckCircle2 color={colors.success} size={22} />}
+          color={smtProcessColors.finish.accent}
+          icon={<CheckCircle2 color={smtProcessColors.finish.accent} size={22} />}
           onPress={() => navigateToSmtScreen(navigation, 'Finish')}
         />
       </View>
@@ -153,15 +154,15 @@ const SmtDashboard: React.FC<Props> = ({
         <DashboardCard
           title="Total Register"
           value="48"
-          color={colors.primary}
-          icon={<ClipboardList color={colors.primary} size={20} />}
+          color={smtProcessColors.register.accent}
+          icon={<ClipboardList color={smtProcessColors.register.accent} size={20} />}
           style={styles.cardHalf}
         />
         <DashboardCard
           title="Part Changes"
           value="5"
-          color={colors.orange}
-          icon={<ArrowLeftRight color={colors.orange} size={20} />}
+          color={smtProcessColors.changing.accent}
+          icon={<ArrowLeftRight color={smtProcessColors.changing.accent} size={20} />}
           style={styles.cardHalf}
         />
       </View>
@@ -169,8 +170,8 @@ const SmtDashboard: React.FC<Props> = ({
         <DashboardCard
           title="Selesai Hari Ini"
           value="12"
-          color={colors.success}
-          icon={<CheckCircle2 color={colors.success} size={20} />}
+          color={smtProcessColors.finish.accent}
+          icon={<CheckCircle2 color={smtProcessColors.finish.accent} size={20} />}
           style={styles.cardHalf}
         />
         <DashboardCard

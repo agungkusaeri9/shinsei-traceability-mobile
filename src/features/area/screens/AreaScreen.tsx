@@ -9,6 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Warehouse,
   Cpu,
@@ -18,7 +19,7 @@ import {
   Lock,
 } from 'lucide-react-native';
 import { AreaStackParamList } from '../../../types';
-import { colors } from '../../../theme';
+import { colors, pageHeaderLayout } from '../../../theme';
 import { useTimedRefresh } from '../../../hooks/useTimedRefresh';
 
 type Props = {
@@ -35,6 +36,7 @@ interface AreaItem {
 }
 
 const AreaScreen: React.FC<Props> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
   const { refreshing, onRefresh } = useTimedRefresh(1200);
 
   const areas: AreaItem[] = [
@@ -84,7 +86,12 @@ const AreaScreen: React.FC<Props> = ({ navigation }) => {
       <StatusBar barStyle="light-content" backgroundColor="#0D1B2A" />
 
       {/* ── Header ─────────────────────────────────────── */}
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + pageHeaderLayout.topSpacing },
+        ]}
+      >
         <Text style={styles.greeting}>Area Management</Text>
         <Text style={styles.subtitle}>Pilih area untuk mengakses fitur</Text>
       </View>
@@ -165,9 +172,8 @@ const styles = StyleSheet.create({
   // Header
   header: {
     backgroundColor: '#0D1B2A',
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 24,
+    paddingHorizontal: pageHeaderLayout.horizontalPadding,
+    paddingBottom: pageHeaderLayout.bottomPadding,
   },
   greeting: { fontSize: 20, fontWeight: '700', color: '#FFFFFF' },
   subtitle: { fontSize: 14, color: '#9BAFCC', marginTop: 4 },

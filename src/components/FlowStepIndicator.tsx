@@ -58,15 +58,18 @@ const FlowStepIndicator: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
+    alignSelf: 'stretch',
     flexDirection: 'row',
     justifyContent: 'center',
     marginBottom: 24,
+    paddingHorizontal: 4,
     paddingTop: 8,
   },
   dot: {
     alignItems: 'center',
     backgroundColor: `${colors.textMuted}25`,
     borderRadius: 14,
+    flexShrink: 0,
     height: 28,
     justifyContent: 'center',
     width: 28,
@@ -76,8 +79,12 @@ const styles = StyleSheet.create({
   currentDotText: { color: colors.textInverse },
   line: {
     backgroundColor: `${colors.textMuted}25`,
+    flexBasis: 0,
+    flexGrow: 1,
+    flexShrink: 1,
     height: 2,
-    width: 36,
+    maxWidth: 36,
+    minWidth: 0,
   },
   completedLine: { backgroundColor: colors.success },
 });

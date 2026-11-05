@@ -16,7 +16,7 @@ const SmtHeader: React.FC<Props> = ({ iconBgColor, ...props }) => (
   <ProcessHeader
     {...props}
     backgroundColor={colors.primary}
-    iconBackgroundColor={iconBgColor ?? `${colors.primary}30`}
+    iconBackgroundColor={iconBgColor ?? colors.iconBadge}
   />
 );
 

@@ -1,6 +1,6 @@
 // ─── SMT Types ──────────────────────────────────────────────────────────────
 
-import { Product } from "../warehouse/types";
+import { Product } from '../warehouse/types';
 import type { ApiResponse } from '../../types';
 
 export interface SmtCustomer {
@@ -98,6 +98,7 @@ export interface SmtStkListItem {
 export interface SmtOrderDetail {
   inventoryCode: string;
   partNumber: string;
+  zNumber: number;
   line: SmtLine;
   machine: SmtMachine;
   stkList: string[];

@@ -19,6 +19,7 @@ import DetailRow from '../../../components/DetailRow';
 import LoadingRow from '../../../components/LoadingRow';
 import FinishedView from '../../../components/FinishedView';
 import { useSmtFinishFlow } from '../hooks/useSmtFinishFlow';
+import { smtProcessColors } from '../constants/processColors';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'Finish'>;
@@ -48,8 +49,8 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
       <SmtHeader
         title="SMT Finish"
         subtitle="Konfirmasi & Selesaikan Proses SMT"
-        icon={<CheckCircle2 color={colors.success} size={18} />}
-        iconBgColor={`${colors.success}25`}
+        icon={<CheckCircle2 color={smtProcessColors.finish.accent} size={18} />}
+        iconBgColor={smtProcessColors.finish.badgeBackground}
         onBack={() =>
           navigation.canGoBack()
             ? navigation.goBack()

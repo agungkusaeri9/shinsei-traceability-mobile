@@ -77,17 +77,17 @@ const ProcessHeader: React.FC<Props> = ({
 const styles = StyleSheet.create({
   header: {
     paddingBottom: 16,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     ...shadows.md,
   },
   row: { alignItems: 'center', flexDirection: 'row' },
-  backButton: { marginRight: 8, padding: 4 },
+  backButton: { marginRight: 2, padding: 4 },
   iconBadge: {
     alignItems: 'center',
     borderRadius: 10,
     height: 36,
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 8,
     width: 36,
   },
   titleContainer: { flex: 1 },

@@ -57,7 +57,7 @@ const WarehouseHeader: React.FC<Props> = ({
             </View>
           </View>
 
-          {rightSlot ?? <View style={styles.backBtn} />}
+          {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
         </View>
       </View>
     </>
@@ -74,13 +74,13 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  backBtn: { width: 40, height: 40, justifyContent: 'center' },
+  backBtn: { width: 34, height: 40, justifyContent: 'center' },
   headerCenter: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   headerIconBadge: {
     width: 38,
@@ -91,6 +91,13 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 17, fontWeight: '700', color: colors.textInverse },
   headerSubtitle: { fontSize: 12, color: colors.textHeaderMuted },
+  rightSlot: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    marginLeft: 8,
+    width: 40,
+  },
 });
 
 export default WarehouseHeader;

@@ -72,7 +72,16 @@ describe('smtService', () => {
             customer: { id: 2, name: 'PT. TOYO DENSO INDONESIA' },
             product: { id: 336, name: 'DENSO-4600-B-L5' },
             pcbModelFace: 'A',
-            details: [],
+            details: [
+              {
+                inventoryCode: 'PDDM002026',
+                partNumber: 'LTR18EZPJ680J',
+                zNumber: 0,
+                line: {},
+                machine: {},
+                stkList: ['STK-OLD-001'],
+              },
+            ],
           },
         },
       });
@@ -80,6 +89,7 @@ describe('smtService', () => {
       const res = await fetchOrderByLotAndProduct('LOT-TEST-3', 336);
       expect(res.status).toBe(true);
       expect(res.data.product.id).toBe(336);
+      expect(res.data.details[0].zNumber).toBe(0);
       expect(httpClient.get).toHaveBeenCalledWith('/orders/lot', {
         params: { lotNumber: 'LOT-TEST-3', productId: 336 },
       });

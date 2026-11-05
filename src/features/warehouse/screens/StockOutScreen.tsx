@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
-import { ArrowUpFromLine, X } from 'lucide-react-native';
+import { ArrowUpFromLine } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { WarehouseStackParamList } from '../../../types';
@@ -52,11 +52,6 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
         icon={<ArrowUpFromLine color={colors.orange} size={18} />}
         iconBgColor={`${colors.orange}25`}
         onBack={handleBackHeader}
-        rightSlot={
-          step !== 'select_wo' ? (
-            <X color={colors.textInverse} size={24} />
-          ) : undefined
-        }
       />
 
       <KeyboardAvoidingView

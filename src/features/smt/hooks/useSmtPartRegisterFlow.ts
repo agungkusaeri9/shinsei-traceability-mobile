@@ -2,7 +2,11 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { FlatList } from 'react-native';
 
 import { useKeyenceScanner } from '../../../hooks/useKeyenceScanner';
-import { showError, showInfo, showSuccess } from '../../../services/toastService';
+import {
+  showError,
+  showInfo,
+  showSuccess,
+} from '../../../services/toastService';
 import { extractStkNumber } from '../../../utils/barcode';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { fetchStkData } from '../../warehouse/services/warehouseService';
@@ -19,10 +23,12 @@ import type {
   SmtOrderData,
   SmtOrderDetail,
 } from '../types';
+import { isStkListed } from '../utils/partChangingValidation';
 
 export type SmtPartRegisterStep =
   | 'scan_lot'
   | 'select_product'
+  | 'empty_details'
   | 'scan_product'
   | 'scan_line'
   | 'scan_machine'
@@ -137,10 +143,7 @@ export const useSmtPartRegisterFlow = () => {
       );
     } catch (error) {
       showError(
-        getErrorMessage(
-          error,
-          `Order lot with number ${trimmed} not found.`,
-        ),
+        getErrorMessage(error, `Order lot with number ${trimmed} not found.`),
       );
     } finally {
       setIsLoading(false);
@@ -156,6 +159,16 @@ export const useSmtPartRegisterFlow = () => {
         setCurrentGroupIndex(0);
         setScannedMap(new Map());
         setScannedBatchMap(new Map());
+
+        if (
+          !Array.isArray(response.data.details) ||
+          response.data.details.length === 0
+        ) {
+          showError('Detail order SMT tidak tersedia untuk product ini');
+          setStep('empty_details');
+          return;
+        }
+
         showSuccess(`Product ${product.name} dipilih`);
         setStep('scan_product');
         return;
@@ -233,6 +246,38 @@ export const useSmtPartRegisterFlow = () => {
       return;
     }
 
+    const hasStk = (detail: SmtOrderDetail) =>
+      isStkListed(detail.stkList, trimmed);
+
+    let matchingIndex = currentMachineGroup.detailIndices.find(
+      index => !scannedMap.has(index) && hasStk(orderData.details[index]),
+    );
+
+    if (matchingIndex === undefined) {
+      matchingIndex = currentMachineGroup.detailIndices.find(index =>
+        hasStk(orderData.details[index]),
+      );
+    }
+
+    if (matchingIndex === undefined) {
+      const otherGroup = machineGroups.find(group =>
+        group.detailIndices.some(index => hasStk(orderData.details[index])),
+      );
+
+      if (otherGroup) {
+        showError(
+          `STK ${trimmed} terdaftar untuk Machine "${
+            otherGroup.machine?.name || '-'
+          }". Selesaikan Machine "${
+            currentMachineGroup.machine?.name || '-'
+          }" terlebih dahulu.`,
+        );
+      } else {
+        showError(`STK ${trimmed} tidak terdaftar pada order ini`);
+      }
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const stkResponse = await fetchStkData(trimmed);
@@ -242,83 +287,8 @@ export const useSmtPartRegisterFlow = () => {
       }
 
       const stkData: StkData = stkResponse.data;
-      const latestHistory = stkData.latestHistory || '';
-      const latestLocation = stkData.latestLocation || '';
-
-      if (
-        latestLocation.toLowerCase() !== 'smt' ||
-        latestHistory.toLowerCase() !== 'acceptance'
-      ) {
-        if (latestHistory.toLowerCase() === 'register') {
-          showError(`STK ${trimmed} sudah di register!`);
-        } else {
-          showError(
-            `STK ${trimmed} belum distock-out dari warehouse! (Location: ${latestLocation}, Status: ${latestHistory})`,
-          );
-        }
-        return;
-      }
-
-      const inventoryCode = (stkData.part?.inventoryCode || '').trim();
       const partNumber = (stkData.part?.partNumber || '').trim();
       const finalStk = stkData.stkNumber || trimmed;
-
-      const isDetailMatching = (detail: SmtOrderDetail) => {
-        const inventoryMatches =
-          detail.inventoryCode.trim().toLowerCase() ===
-          inventoryCode.toLowerCase();
-        const partMatches = detail.partNumber
-          ? detail.partNumber.trim().toLowerCase() === partNumber.toLowerCase()
-          : true;
-        const stkMatches =
-          Array.isArray(detail.stkList) &&
-          detail.stkList.some(stk => {
-            const normalizedStk = stk.trim().toLowerCase();
-            return (
-              normalizedStk === trimmed.toLowerCase() ||
-              normalizedStk === finalStk.trim().toLowerCase()
-            );
-          });
-
-        return (inventoryMatches && partMatches) || stkMatches;
-      };
-
-      let matchingIndex = currentMachineGroup.detailIndices.find(
-        index =>
-          !scannedMap.has(index) &&
-          isDetailMatching(orderData.details[index]),
-      );
-
-      if (matchingIndex === undefined) {
-        matchingIndex = currentMachineGroup.detailIndices.find(index =>
-          isDetailMatching(orderData.details[index]),
-        );
-      }
-
-      if (matchingIndex === undefined) {
-        const otherGroup = machineGroups.find(group =>
-          group.detailIndices.some(index =>
-            isDetailMatching(orderData.details[index]),
-          ),
-        );
-
-        if (otherGroup) {
-          showError(
-            `STK ${finalStk} terdaftar untuk Machine "${
-              otherGroup.machine?.name || '-'
-            }". Selesaikan Machine "${
-              currentMachineGroup.machine?.name || '-'
-            }" terlebih dahulu.`,
-          );
-        } else {
-          showError(
-            `STK ${finalStk} (Part: ${
-              partNumber || '-'
-            }, PDDM: ${inventoryCode || '-'}) tidak cocok dengan order ini`,
-          );
-        }
-        return;
-      }
 
       const previousStk = scannedMap.get(matchingIndex);
       if (previousStk === finalStk) {
@@ -340,9 +310,7 @@ export const useSmtPartRegisterFlow = () => {
       if (previousStk) {
         showSuccess(`STK diperbarui: ${previousStk} -> ${finalStk}`);
       } else {
-        showSuccess(
-          `STK ${finalStk} (${partNumber || '-'}) berhasil di-scan`,
-        );
+        showSuccess(`STK ${finalStk} (${partNumber || '-'}) berhasil di-scan`);
       }
 
       flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
@@ -384,9 +352,7 @@ export const useSmtPartRegisterFlow = () => {
         setStep('scan_machine');
       }
     } catch (error) {
-      showError(
-        getErrorMessage(error, `Gagal mengambil data STK ${trimmed}`),
-      );
+      showError(getErrorMessage(error, `Gagal mengambil data STK ${trimmed}`));
     } finally {
       setIsSubmitting(false);
     }
@@ -483,18 +449,18 @@ export const useSmtPartRegisterFlow = () => {
     step === 'scan_lot'
       ? 'Scan Lot Number'
       : step === 'select_product'
-        ? 'Pilih Product'
-        : step === 'scan_product'
-          ? 'Scan Product Select'
-          : step === 'scan_line'
-            ? `Scan Line (${currentMachineGroup?.line?.name || '-'})`
-            : step === 'scan_machine'
-              ? `Scan Machine (${currentMachineGroup?.machine?.name || '-'})`
-              : step === 'scanning_parts'
-                ? `Scan STK Parts (${
-                    currentMachineGroup?.machine?.name || '-'
-                  })`
-                : 'Selesai';
+      ? 'Pilih Product'
+      : step === 'empty_details'
+      ? 'Detail Tidak Tersedia'
+      : step === 'scan_product'
+      ? 'Scan Product Select'
+      : step === 'scan_line'
+      ? `Scan Line (${currentMachineGroup?.line?.name || '-'})`
+      : step === 'scan_machine'
+      ? `Scan Machine (${currentMachineGroup?.machine?.name || '-'})`
+      : step === 'scanning_parts'
+      ? `Scan STK Parts (${currentMachineGroup?.machine?.name || '-'})`
+      : 'Selesai';
 
   const machineGroupLabel = currentMachineGroup
     ? `Machine ${currentGroupIndex + 1}/${machineGroups.length}: ${

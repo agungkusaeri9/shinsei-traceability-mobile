@@ -17,10 +17,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SmtStackParamList } from '../../../types';
-import { colors, shadows } from '../../../theme';
+import { colors, pageHeaderLayout, shadows } from '../../../theme';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTimedRefresh } from '../../../hooks/useTimedRefresh';
 import ProcessMenuCard from '../../../components/ProcessMenuCard';
+import { smtProcessColors } from '../constants/processColors';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'SmtHome'>;
@@ -36,36 +37,36 @@ const SmtHomeScreen: React.FC<Props> = ({ navigation }) => {
       key: 'SmtAcceptance',
       title: 'Acceptance',
       desc: 'Scan STK Acceptance SMT',
-      icon: <PackageCheck color={colors.primary} size={28} />,
-      iconBg: `${colors.primary}20`,
-      borderColor: `${colors.primary}30`,
+      icon: <PackageCheck color={smtProcessColors.acceptance.accent} size={28} />,
+      iconBg: smtProcessColors.acceptance.cardBackground,
+      borderColor: smtProcessColors.acceptance.border,
       onPress: () => navigation.navigate('SmtAcceptance'),
     },
     {
       key: 'PartRegister',
       title: 'Part Register',
       desc: 'Scan lot number & register part',
-      icon: <ClipboardList color={colors.primary} size={28} />,
-      iconBg: `${colors.primary}20`,
-      borderColor: `${colors.primary}30`,
+      icon: <ClipboardList color={smtProcessColors.register.accent} size={28} />,
+      iconBg: smtProcessColors.register.cardBackground,
+      borderColor: smtProcessColors.register.border,
       onPress: () => navigation.navigate('PartRegister'),
     },
     {
       key: 'PartChanging',
       title: 'Part Changing',
       desc: 'Proses pergantian part',
-      icon: <ArrowLeftRight color={colors.orange} size={28} />,
-      iconBg: `${colors.orange}20`,
-      borderColor: `${colors.orange}30`,
+      icon: <ArrowLeftRight color={smtProcessColors.changing.accent} size={28} />,
+      iconBg: smtProcessColors.changing.cardBackground,
+      borderColor: smtProcessColors.changing.border,
       onPress: () => navigation.navigate('PartChanging'),
     },
     {
       key: 'Finish',
       title: 'Finish',
       desc: 'Selesaikan proses SMT',
-      icon: <CheckCircle2 color={colors.success} size={28} />,
-      iconBg: `${colors.success}20`,
-      borderColor: `${colors.success}30`,
+      icon: <CheckCircle2 color={smtProcessColors.finish.accent} size={28} />,
+      iconBg: smtProcessColors.finish.cardBackground,
+      borderColor: smtProcessColors.finish.border,
       onPress: () => navigation.navigate('Finish'),
     },
   ];
@@ -75,7 +76,12 @@ const SmtHomeScreen: React.FC<Props> = ({ navigation }) => {
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
 
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + pageHeaderLayout.topSpacing },
+        ]}
+      >
         <View>
           <Text style={styles.greeting}>SMT Process</Text>
           <Text style={styles.subtitle}>Surface Mount Technology</Text>
@@ -124,8 +130,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: pageHeaderLayout.horizontalPadding,
+    paddingBottom: pageHeaderLayout.bottomPadding,
     backgroundColor: colors.primary,
     ...shadows.md,
   },

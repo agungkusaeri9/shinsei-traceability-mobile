@@ -6,13 +6,15 @@ import { useAuth } from '../../../hooks/useAuth';
 import { showError } from '../../../services/toastService';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { isBaseUrlSet } from '../../../utils/baseUrl';
+import { isSupportedRole } from '../../../navigation/roleAccess';
+import { validateLoginForm } from '../utils/loginValidation';
 
 export const useLogin = () => {
   const { setAuth, isLoading, setLoading } = useAuth();
 
   const [form, setForm] = useState<LoginFormValues>({
-    username: '', // 'superadmin'
-    password: '', // 'password'
+    username: '',
+    password: '',
   });
 
   const [errors, setErrors] = useState<LoginFormErrors>({});
@@ -27,16 +29,7 @@ export const useLogin = () => {
   );
 
   const validate = (): boolean => {
-    const newErrors: LoginFormErrors = {};
-
-    if (!form.username.trim()) {
-      newErrors.username = 'Username wajib diisi';
-    }
-
-    if (!form.password) {
-      newErrors.password = 'Password wajib diisi';
-    }
-
+    const newErrors = validateLoginForm(form);
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -54,6 +47,10 @@ export const useLogin = () => {
     try {
       setLoading(true);
       const data = await loginService(form);
+      if (!isSupportedRole(data.user.role)) {
+        throw new Error('Role tidak memiliki akses ke aplikasi');
+      }
+
       const token = data.accessToken.token;
       const user = {
         ...data.user,

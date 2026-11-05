@@ -19,7 +19,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QaAssyStackParamList } from '../../../types';
-import { colors, shadows } from '../../../theme';
+import { colors, pageHeaderLayout, shadows } from '../../../theme';
 import { useTimedRefresh } from '../../../hooks/useTimedRefresh';
 import ProcessMenuCard from '../../../components/ProcessMenuCard';
 
@@ -75,7 +75,12 @@ const QaAssyHomeScreen: React.FC<Props> = ({ navigation }) => {
       <StatusBar barStyle="light-content" backgroundColor={colors.indigo} />
 
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + pageHeaderLayout.topSpacing },
+        ]}
+      >
         <View style={styles.headerLeft}>
           {navigation.canGoBack() && (
             <TouchableOpacity
@@ -134,8 +139,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: pageHeaderLayout.horizontalPadding,
+    paddingBottom: pageHeaderLayout.bottomPadding,
     backgroundColor: colors.indigo,
     ...shadows.md,
   },

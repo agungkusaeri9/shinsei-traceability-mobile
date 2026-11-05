@@ -22,7 +22,16 @@ const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   switch (role) {
     case APP_ROLES.superadmin:
-      return <SuperAdminDashboard navigation={navigation} />;
+      return (
+        <SuperAdminDashboard
+          navigation={navigation}
+          headerVariant="superadmin"
+        />
+      );
+    case APP_ROLES.ppic:
+      return (
+        <SuperAdminDashboard navigation={navigation} headerVariant="ppic" />
+      );
     case APP_ROLES.warehouse:
     case APP_ROLES.warehouseLeader:
       return <WarehouseDashboard navigation={navigation} />;

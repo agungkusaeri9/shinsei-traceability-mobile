@@ -3,7 +3,7 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Button from '../../../components/Button';
 import { LoginFormValues, LoginFormErrors } from '../types';
 import InputLabel from '../../../components/Input/InputLabel';
-import { User, Eye, EyeOff } from 'lucide-react-native';
+import { User, Eye, EyeOff, Lock } from 'lucide-react-native';
 
 interface LoginFormProps {
   form: LoginFormValues;
@@ -39,7 +39,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
         value={form.password}
         onChangeText={text => onChange('password', text)}
         error={errors.password}
-        leftIcon={<User size={20} color="#94A3B8" />}
+        leftIcon={<Lock size={20} color="#94A3B8" />}
         secureTextEntry={!showPassword}
         rightIcon={
           <TouchableOpacity onPress={() => setShowPassword(prev => !prev)}>

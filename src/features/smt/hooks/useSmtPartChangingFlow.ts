@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { useKeyenceScanner } from '../../../hooks/useKeyenceScanner';
-import { showError, showInfo, showSuccess } from '../../../services/toastService';
+import { showError, showSuccess } from '../../../services/toastService';
 import { extractStkNumber } from '../../../utils/barcode';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { fetchStkData } from '../../warehouse/services/warehouseService';
@@ -12,24 +12,70 @@ import {
   submitSmt,
 } from '../services/smtService';
 import type { OrderLotProduct, SmtOrderData } from '../types';
+import {
+  isSamePart,
+  isStkListed,
+  isValidZNumber,
+} from '../utils/partChangingValidation';
 
 export type SmtPartChangingStep =
   | 'scan_lot'
   | 'select_product'
+  | 'empty_details'
   | 'scan_product'
+  | 'scan_line'
+  | 'scan_machine'
+  | 'scan_old_stk'
   | 'scan_new_stk'
+  | 'input_z_number'
+  | 'part_confirmed'
   | 'finished';
 
 export type PartChangeItem = {
   inventoryCode: string;
   partNumber: string;
+  zNumber: number;
   stkList?: string[];
+  lineId?: number;
+  machineId?: number;
   machineName?: string;
   lineName?: string;
   replaced: boolean;
+  replacedStk?: string;
   replacedWithStk?: string;
   partBatchId?: number;
+  enteredZNumber?: string;
 };
+
+type PartChangeStation = {
+  id?: number;
+  name?: string;
+};
+
+const normalizeValue = (value: string) => value.trim().toLowerCase();
+
+const matchesStation = (
+  value: string,
+  stationName?: string,
+  stationId?: number,
+) =>
+  Boolean(
+    stationName && normalizeValue(stationName) === normalizeValue(value),
+  ) ||
+  (stationId != null && String(stationId) === value);
+
+const isSelectedStation = (
+  stationName: string | undefined,
+  stationId: number | undefined,
+  selectedStation: PartChangeStation | null,
+) =>
+  selectedStation?.id != null
+    ? stationId === selectedStation.id
+    : Boolean(
+        selectedStation?.name &&
+          stationName &&
+          normalizeValue(stationName) === normalizeValue(selectedStation.name),
+      );
 
 export const useSmtPartChangingFlow = () => {
   const scanBusyRef = useRef(false);
@@ -47,6 +93,11 @@ export const useSmtPartChangingFlow = () => {
   const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(
     null,
   );
+  const [selectedLine, setSelectedLine] = useState<PartChangeStation | null>(
+    null,
+  );
+  const [selectedMachine, setSelectedMachine] =
+    useState<PartChangeStation | null>(null);
   const [selectedItemForModal, setSelectedItemForModal] =
     useState<PartChangeItem | null>(null);
 
@@ -72,10 +123,7 @@ export const useSmtPartChangingFlow = () => {
       );
     } catch (error) {
       showError(
-        getErrorMessage(
-          error,
-          `Order lot with number ${trimmed} not found.`,
-        ),
+        getErrorMessage(error, `Order lot with number ${trimmed} not found.`),
       );
     } finally {
       setIsLoading(false);
@@ -88,6 +136,16 @@ export const useSmtPartChangingFlow = () => {
       const response = await fetchOrderByLotAndProduct(lotNumber, product.id);
       if (response.status && response.data) {
         setOrderData(response.data);
+
+        if (
+          !Array.isArray(response.data.details) ||
+          response.data.details.length === 0
+        ) {
+          showError('Detail order SMT tidak tersedia untuk product ini');
+          setStep('empty_details');
+          return;
+        }
+
         showSuccess(`Product ${product.name} dipilih`);
         setStep('scan_product');
         return;
@@ -113,19 +171,28 @@ export const useSmtPartChangingFlow = () => {
       orderData.details.map(detail => ({
         inventoryCode: detail.inventoryCode,
         partNumber: detail.partNumber || '-',
+        zNumber: detail.zNumber,
         stkList: detail.stkList || [],
+        lineId: detail.line?.id,
+        machineId: detail.machine?.id,
         lineName: detail.line?.name,
         machineName: detail.machine?.name,
         replaced: false,
       })),
     );
     setSelectedItemIndex(null);
-    setStep('scan_new_stk');
+    setSelectedLine(null);
+    setSelectedMachine(null);
+    setStep('scan_line');
   };
 
-  const handleScanNewStk = async (value: string) => {
+  const handleScanOldStk = async (value: string) => {
     const trimmed = extractStkNumber(value);
-    if (!trimmed || !orderData) {
+    if (!trimmed) {
+      return;
+    }
+    if (!selectedLine || !selectedMachine) {
+      showError('Scan Line dan Machine terlebih dahulu');
       return;
     }
 
@@ -138,128 +205,176 @@ export const useSmtPartChangingFlow = () => {
       }
 
       const stkData: StkData = stkResponse.data;
-      const latestHistory = (stkData.latestHistory || '').toLowerCase();
-      const latestLocation = (stkData.latestLocation || '').toLowerCase();
+      let matchingIndex = partChangeItems.findIndex(
+        item =>
+          !item.replaced &&
+          isSelectedStation(item.lineName, item.lineId, selectedLine) &&
+          isSelectedStation(
+            item.machineName,
+            item.machineId,
+            selectedMachine,
+          ) &&
+          isSamePart(item, stkData.part),
+      );
 
-      if (latestLocation !== 'smt' || latestHistory !== 'acceptance') {
-        if (latestHistory === 'register') {
-          showError(`STK ${trimmed} sudah di register!`);
-        } else {
-          showError(
-            `STK ${trimmed} belum distock-out dari warehouse! (Location: ${latestLocation}, Status: ${latestHistory})`,
-          );
-        }
-        return;
-      }
-
-      const inventoryCode = (stkData.part?.inventoryCode || '').trim();
-      const partNumber = (stkData.part?.partNumber || '').trim();
-      const finalStk = stkData.stkNumber || trimmed;
-
-      const matchesItem = (item: PartChangeItem) => {
-        const inventoryMatches =
-          item.inventoryCode.toLowerCase() === inventoryCode.toLowerCase();
-        const partMatches =
-          !partNumber ||
-          item.partNumber.toLowerCase() === partNumber.toLowerCase() ||
-          item.partNumber === '-';
-        const stkMatches = item.stkList?.some(stk => {
-          const normalizedStk = stk.toLowerCase();
-          return (
-            normalizedStk === trimmed.toLowerCase() ||
-            normalizedStk === finalStk.toLowerCase()
-          );
-        });
-
-        return (inventoryMatches && partMatches) || Boolean(stkMatches);
-      };
-
-      let matchingIndex = -1;
-      if (
-        selectedItemIndex !== null &&
-        selectedItemIndex < partChangeItems.length
-      ) {
-        const selectedItem = partChangeItems[selectedItemIndex];
-        const inventoryMatches =
-          selectedItem.inventoryCode.toLowerCase() ===
-          inventoryCode.toLowerCase();
-        const stkMatches = selectedItem.stkList?.some(stk => {
-          const normalizedStk = stk.toLowerCase();
-          return (
-            normalizedStk === trimmed.toLowerCase() ||
-            normalizedStk === finalStk.toLowerCase()
-          );
-        });
-
-        if (!inventoryMatches && !stkMatches) {
-          showError(
-            `STK ${finalStk} (PDDM: ${
-              inventoryCode || '-'
-            }, Part: ${partNumber || '-'}) tidak cocok dengan item yang dipilih (${
-              selectedItem.inventoryCode
-            })`,
-          );
-          return;
-        }
-        matchingIndex = selectedItemIndex;
-      } else {
+      if (matchingIndex === -1) {
         matchingIndex = partChangeItems.findIndex(
-          item => !item.replaced && matchesItem(item),
+          item =>
+            isSelectedStation(item.lineName, item.lineId, selectedLine) &&
+            isSelectedStation(
+              item.machineName,
+              item.machineId,
+              selectedMachine,
+            ) &&
+            isSamePart(item, stkData.part),
         );
-
-        if (matchingIndex === -1) {
-          matchingIndex = partChangeItems.findIndex(
-            item =>
-              !item.replaced &&
-              item.inventoryCode.toLowerCase() === inventoryCode.toLowerCase(),
-          );
-        }
-
-        if (matchingIndex === -1) {
-          matchingIndex = partChangeItems.findIndex(matchesItem);
-        }
       }
 
       if (matchingIndex === -1) {
         showError(
-          `STK ${finalStk} (PDDM: ${inventoryCode || '-'}, Part: ${
-            partNumber || '-'
-          }) tidak cocok dengan order ini`,
+          `Part dari STK lama ${trimmed} tidak ditemukan pada Line ${
+            selectedLine?.name || '-'
+          } / Machine ${selectedMachine?.name || '-'}`,
         );
         return;
       }
 
       const matchedItem = partChangeItems[matchingIndex];
-      if (matchedItem.replacedWithStk === finalStk) {
-        showInfo(
-          `STK ${finalStk} sudah di-scan untuk ${matchedItem.inventoryCode}`,
-        );
+      if (matchedItem.replaced) {
+        showError(`Part ${matchedItem.partNumber} sudah diganti`);
+        return;
+      }
+
+      const finalStk = stkData.stkNumber || trimmed;
+      setSelectedItemIndex(matchingIndex);
+      setPartChangeItems(previous => {
+        const next = [...previous];
+        next[matchingIndex] = {
+          ...next[matchingIndex],
+          replacedStk: finalStk,
+          replacedWithStk: undefined,
+          partBatchId: undefined,
+          enteredZNumber: '',
+        };
+        return next;
+      });
+      showSuccess(
+        `STK lama ${finalStk} cocok dengan Part No. ${matchedItem.partNumber}`,
+      );
+      setStep('scan_new_stk');
+    } catch (error) {
+      showError(getErrorMessage(error, `Gagal mengambil data STK ${trimmed}`));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleScanLine = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const matchedItem = partChangeItems.find(item =>
+      matchesStation(trimmed, item.lineName, item.lineId),
+    );
+    if (!matchedItem) {
+      showError(`Line "${trimmed}" tidak ditemukan pada order ini`);
+      return;
+    }
+
+    setSelectedLine({ id: matchedItem.lineId, name: matchedItem.lineName });
+    setSelectedMachine(null);
+    showSuccess(`Line ${matchedItem.lineName || '-'} cocok`);
+    setStep('scan_machine');
+  };
+
+  const handleScanMachine = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed || !selectedLine) {
+      return;
+    }
+
+    const matchedItem = partChangeItems.find(
+      item =>
+        isSelectedStation(item.lineName, item.lineId, selectedLine) &&
+        matchesStation(trimmed, item.machineName, item.machineId),
+    );
+    if (!matchedItem) {
+      showError(
+        `Machine "${trimmed}" tidak ditemukan pada Line ${
+          selectedLine.name || '-'
+        }`,
+      );
+      return;
+    }
+
+    setSelectedMachine({
+      id: matchedItem.machineId,
+      name: matchedItem.machineName,
+    });
+    showSuccess(`Machine ${matchedItem.machineName || '-'} cocok`);
+    setStep('scan_old_stk');
+  };
+
+  const handleScanNewStk = async (value: string) => {
+    const trimmed = extractStkNumber(value);
+    if (!trimmed || !orderData) {
+      return;
+    }
+
+    if (
+      selectedItemIndex === null ||
+      selectedItemIndex >= partChangeItems.length
+    ) {
+      showError('Scan STK lama terlebih dahulu');
+      return;
+    }
+
+    const matchedItem = partChangeItems[selectedItemIndex];
+    const isRegisteredInOrder = isStkListed(matchedItem.stkList, trimmed);
+    if (!isRegisteredInOrder) {
+      showError(`STK baru ${trimmed} tidak terdaftar untuk part ini`);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const stkResponse = await fetchStkData(trimmed);
+      if (!stkResponse.status || !stkResponse.data) {
+        showError(stkResponse.message || `STK "${trimmed}" tidak ditemukan`);
+        return;
+      }
+
+      const stkData: StkData = stkResponse.data;
+      const finalStk = stkData.stkNumber || trimmed;
+      if (
+        normalizeValue(matchedItem.replacedStk || '') ===
+        normalizeValue(finalStk)
+      ) {
+        showError('STK baru tidak boleh sama dengan STK lama');
+        return;
+      }
+
+      const isAlreadyUsed = partChangeItems.some(
+        item => item.replaced && item.partBatchId === stkData.id,
+      );
+      if (isAlreadyUsed) {
+        showError(`STK ${finalStk} sudah digunakan untuk penggantian lain`);
         return;
       }
 
       setPartChangeItems(previous => {
         const next = [...previous];
-        next[matchingIndex] = {
-          ...next[matchingIndex],
-          replaced: true,
+        next[selectedItemIndex] = {
+          ...next[selectedItemIndex],
           replacedWithStk: finalStk,
           partBatchId: stkData.id,
         };
         return next;
       });
-      setSelectedItemIndex(null);
-
-      if (matchedItem.replaced) {
-        showSuccess(
-          `STK untuk ${matchedItem.inventoryCode} diperbarui: ${
-            matchedItem.replacedWithStk
-          } -> ${finalStk}`,
-        );
-      } else {
-        showSuccess(
-          `Part ${matchedItem.inventoryCode} (${matchedItem.partNumber}) berhasil diganti dengan ${finalStk}`,
-        );
-      }
+      showSuccess(`STK baru ${finalStk} cocok. Masukkan Z Number.`);
+      setStep('input_z_number');
     } catch (error) {
       showError(getErrorMessage(error, 'Gagal mengambil data STK'));
     } finally {
@@ -267,7 +382,81 @@ export const useSmtPartChangingFlow = () => {
     }
   };
 
+  const handleZNumberChange = (value: string) => {
+    if (selectedItemIndex === null) {
+      return;
+    }
+
+    const sanitized = value.replace(/[^0-9]/g, '');
+    setPartChangeItems(previous => {
+      const next = [...previous];
+      next[selectedItemIndex] = {
+        ...next[selectedItemIndex],
+        enteredZNumber: sanitized,
+      };
+      return next;
+    });
+  };
+
+  const handleConfirmZNumber = () => {
+    if (selectedItemIndex === null) {
+      showError('Part yang akan diganti belum dipilih');
+      return;
+    }
+
+    const item = partChangeItems[selectedItemIndex];
+    if (!isValidZNumber(item.enteredZNumber || '', item.zNumber)) {
+      showError('Z Number tidak sesuai');
+      return;
+    }
+
+    setPartChangeItems(previous => {
+      const next = [...previous];
+      next[selectedItemIndex] = { ...next[selectedItemIndex], replaced: true };
+      return next;
+    });
+    showSuccess(`Part ${item.partNumber} siap diganti`);
+    setStep('part_confirmed');
+  };
+
+  const handleContinueChanging = () => {
+    setSelectedItemIndex(null);
+    setSelectedLine(null);
+    setSelectedMachine(null);
+    setStep('scan_line');
+  };
+
+  const handleCancelCurrentPart = () => {
+    if (selectedItemIndex !== null) {
+      setPartChangeItems(previous => {
+        const next = [...previous];
+        next[selectedItemIndex] = {
+          ...next[selectedItemIndex],
+          replacedStk: undefined,
+          replacedWithStk: undefined,
+          partBatchId: undefined,
+          enteredZNumber: undefined,
+        };
+        return next;
+      });
+    }
+    setSelectedItemIndex(null);
+    setSelectedLine(null);
+    setSelectedMachine(null);
+    setStep('scan_line');
+  };
+
   const handleFinish = async () => {
+    const invalidZNumberItem = partChangeItems.find(
+      item =>
+        item.replaced &&
+        !isValidZNumber(item.enteredZNumber || '', item.zNumber),
+    );
+    if (invalidZNumberItem) {
+      showError(`Z Number untuk ${invalidZNumberItem.partNumber} tidak sesuai`);
+      return;
+    }
+
     const partBatchIds = partChangeItems.flatMap(item =>
       item.replaced && item.partBatchId != null ? [item.partBatchId] : [],
     );
@@ -297,6 +486,8 @@ export const useSmtPartChangingFlow = () => {
     setProductSelect('');
     setPartChangeItems([]);
     setSelectedItemIndex(null);
+    setSelectedLine(null);
+    setSelectedMachine(null);
     setSelectedItemForModal(null);
     setIsLoading(false);
     setIsSubmitting(false);
@@ -334,6 +525,15 @@ export const useSmtPartChangingFlow = () => {
       case 'scan_product':
         handleScanProductSelect(value);
         break;
+      case 'scan_old_stk':
+        scanTask = handleScanOldStk(value);
+        break;
+      case 'scan_line':
+        handleScanLine(value);
+        break;
+      case 'scan_machine':
+        handleScanMachine(value);
+        break;
       case 'scan_new_stk':
         scanTask = handleScanNewStk(value);
         break;
@@ -354,12 +554,24 @@ export const useSmtPartChangingFlow = () => {
     step === 'scan_lot'
       ? 'Scan Lot Number'
       : step === 'select_product'
-        ? 'Pilih Product'
-        : step === 'scan_product'
-          ? 'Scan Product Select'
-          : step === 'scan_new_stk'
-            ? 'Scan STK Pengganti'
-            : 'Selesai';
+      ? 'Pilih Product'
+      : step === 'empty_details'
+      ? 'Detail Tidak Tersedia'
+      : step === 'scan_product'
+      ? 'Scan Product Select'
+      : step === 'scan_old_stk'
+      ? 'Scan STK Lama'
+      : step === 'scan_line'
+      ? 'Scan Line'
+      : step === 'scan_machine'
+      ? `Scan Machine (${selectedLine?.name || '-'})`
+      : step === 'scan_new_stk'
+      ? 'Scan STK Pengganti'
+      : step === 'input_z_number'
+      ? 'Input Z Number'
+      : step === 'part_confirmed'
+      ? 'Part Tervalidasi'
+      : 'Selesai';
 
   const replacedCount = partChangeItems.filter(item => item.replaced).length;
 
@@ -373,11 +585,16 @@ export const useSmtPartChangingFlow = () => {
     productSelect,
     partChangeItems,
     selectedItemIndex,
-    setSelectedItemIndex,
+    selectedLine,
+    selectedMachine,
     selectedItemForModal,
     setSelectedItemForModal,
     headerSubtitle,
     replacedCount,
+    handleZNumberChange,
+    handleConfirmZNumber,
+    handleContinueChanging,
+    handleCancelCurrentPart,
     handleSelectProduct,
     handleFinish,
     handleReset,

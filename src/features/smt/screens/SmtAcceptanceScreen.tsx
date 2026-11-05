@@ -8,6 +8,7 @@ import { colors } from '../../../theme';
 import SmtHeader from '../components/SmtHeader';
 import AcceptanceContent from '../../../components/AcceptanceContent';
 import { useSmtAcceptanceFlow } from '../hooks/useSmtAcceptanceFlow';
+import { smtProcessColors } from '../constants/processColors';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'SmtAcceptance'>;
@@ -21,7 +22,8 @@ const SmtAcceptanceScreen: React.FC<Props> = ({ navigation }) => {
       <SmtHeader
         title="STK Acceptance"
         subtitle="Scan & Submit Acceptance SMT"
-        icon={<PackageCheck color={colors.primary} size={20} />}
+        icon={<PackageCheck color={smtProcessColors.acceptance.accent} size={20} />}
+        iconBgColor={smtProcessColors.acceptance.badgeBackground}
         onBack={() => navigation.goBack()}
       />
 

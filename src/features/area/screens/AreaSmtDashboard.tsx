@@ -2,9 +2,10 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AreaStackParamList } from '../../../types';
-import { colors } from '../../../theme';
+import { colors, pageHeaderLayout } from '../../../theme';
 import { useAuth } from '../../../hooks/useAuth';
 import SmtDashboard from '../../dashboard/screens/SmtDashboard';
 
@@ -18,11 +19,17 @@ type Props = {
  */
 const AreaSmtDashboard: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.container}>
       {/* ── Custom Header ─────────────────────────────── */}
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + pageHeaderLayout.topSpacing },
+        ]}
+      >
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -46,9 +53,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
     backgroundColor: '#0D1B2A',
-    paddingHorizontal: 20,
-    paddingTop: 48,
-    paddingBottom: 24,
+    paddingHorizontal: pageHeaderLayout.horizontalPadding,
+    paddingBottom: pageHeaderLayout.bottomPadding,
     flexDirection: 'row',
     alignItems: 'center',
   },

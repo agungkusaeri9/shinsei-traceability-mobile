@@ -1,11 +1,12 @@
 import {
   getRoleAccess,
+  isSupportedRole,
   normalizeRole,
 } from '../src/navigation/roleAccess';
 
 describe('roleAccess', () => {
   it('normalizes role casing and whitespace', () => {
-    expect(normalizeRole('  wh   ldr ')).toBe('WH LDR');
+    expect(normalizeRole('  qa   assy ')).toBe('QA ASSY');
     expect(normalizeRole('Delivery')).toBe('DELIVERY');
   });
 
@@ -13,6 +14,7 @@ describe('roleAccess', () => {
     ['WH', 'warehouse'],
     ['WH LDR', 'warehouse'],
     ['QA', 'qaAssy'],
+    ['QA ASSY', 'qaAssy'],
     ['ASSY', 'qaAssy'],
     ['SMT', 'smt'],
     ['Delivery', 'delivery'],
@@ -27,7 +29,18 @@ describe('roleAccess', () => {
     ).toEqual([area]);
   });
 
-  it('grants SUPERADMIN access to area management', () => {
+  it('grants PPIC access to dashboard and area management', () => {
+    expect(getRoleAccess('PPIC')).toEqual({
+      dashboard: true,
+      area: true,
+      warehouse: false,
+      smt: false,
+      qaAssy: false,
+      delivery: false,
+    });
+  });
+
+  it('restores SUPERADMIN access to dashboard and area management', () => {
     expect(getRoleAccess('SUPERADMIN')).toEqual({
       dashboard: true,
       area: true,
@@ -38,7 +51,7 @@ describe('roleAccess', () => {
     });
   });
 
-  it('grants ADMIN dashboard access without an operational area', () => {
+  it('restores ADMIN dashboard access', () => {
     expect(getRoleAccess('ADMIN')).toEqual({
       dashboard: true,
       area: false,
@@ -49,10 +62,35 @@ describe('roleAccess', () => {
     });
   });
 
-  it.each(['PPIC', 'unknown', '', undefined])(
+  it.each(['unknown', '', undefined])(
     'does not grant unsupported role %s access to another area',
     role => {
       expect(Object.values(getRoleAccess(role)).some(Boolean)).toBe(false);
+    },
+  );
+
+  it.each([
+    'DELIVERY',
+    'QA',
+    'QA ASSY',
+    'ASSY',
+    'SMT',
+    'PPIC',
+    'WH',
+    'WH LDR',
+    'ADMIN',
+    'SUPERADMIN',
+  ])(
+    'recognizes supported role %s',
+    role => {
+      expect(isSupportedRole(role)).toBe(true);
+    },
+  );
+
+  it.each(['unknown', '', undefined])(
+    'rejects unsupported role %s',
+    role => {
+      expect(isSupportedRole(role)).toBe(false);
     },
   );
 });
