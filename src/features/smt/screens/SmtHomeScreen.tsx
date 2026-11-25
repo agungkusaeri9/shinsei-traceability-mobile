@@ -12,6 +12,7 @@ import {
   ArrowLeftRight,
   CheckCircle2,
   PackageCheck,
+  ListChecks,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,6 +60,20 @@ const SmtHomeScreen: React.FC<Props> = ({ navigation }) => {
       iconBg: smtProcessColors.changing.cardBackground,
       borderColor: smtProcessColors.changing.border,
       onPress: () => navigation.navigate('PartChanging'),
+    },
+    {
+      key: 'ConfirmPart',
+      title: 'Confirm Part',
+      desc: 'Konfirmasi part sesuai urutan Z Number',
+      icon: (
+        <ListChecks
+          color={smtProcessColors.confirmPart.accent}
+          size={28}
+        />
+      ),
+      iconBg: smtProcessColors.confirmPart.cardBackground,
+      borderColor: smtProcessColors.confirmPart.border,
+      onPress: () => navigation.navigate('ConfirmPart'),
     },
     {
       key: 'Finish',

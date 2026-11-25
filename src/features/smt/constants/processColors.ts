@@ -11,5 +11,6 @@ export const smtProcessColors = {
   acceptance: createProcessColor(colors.purple),
   register: createProcessColor(colors.warning),
   changing: createProcessColor(colors.orange),
+  confirmPart: createProcessColor(colors.indigo),
   finish: createProcessColor(colors.success),
 } as const;

@@ -15,7 +15,18 @@ import type {
   SmtOrderData,
   SmtFinishDataItem,
   SmtAcceptanceData,
+  SmtProductDetail,
+  SmtProductDetailResponse,
 } from '../types';
+
+export const fetchSmtProductById = async (
+  productId: number | string,
+): Promise<SmtProductDetailResponse> => {
+  const response = await httpClient.get<ApiResponse<SmtProductDetail>>(
+    `${API_ENDPOINTS.PRODUCTS}/${productId}`,
+  );
+  return response.data;
+};
 
 // ─── Fetch Products for Order Lot Number ────────────────────────────────────
 

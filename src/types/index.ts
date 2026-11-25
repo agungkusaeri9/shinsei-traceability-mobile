@@ -103,6 +103,7 @@ export type AreaStackParamList = {
   SmtHome: undefined;
   PartRegister: undefined;
   PartChanging: undefined;
+  ConfirmPart: undefined;
   Finish: undefined;
   SmtAcceptance: undefined;
   QaAssyHome: undefined;
@@ -128,6 +129,7 @@ export type SmtStackParamList = {
   SmtHome: undefined;
   PartRegister: undefined;
   PartChanging: undefined;
+  ConfirmPart: undefined;
   Finish: undefined;
   SmtAcceptance: undefined;
 };

@@ -8,6 +8,7 @@ import {
   Layers,
   PackageCheck,
   PackageSearch,
+  ListChecks,
 } from 'lucide-react-native';
 
 import { colors } from '../../../theme';
@@ -130,6 +131,17 @@ const SmtDashboard: React.FC<Props> = ({
         />
       </View>
       <View style={styles.statsRow}>
+        <QuickActionCard
+          title="Confirm Part"
+          color={smtProcessColors.confirmPart.accent}
+          icon={
+            <ListChecks
+              color={smtProcessColors.confirmPart.accent}
+              size={22}
+            />
+          }
+          onPress={() => navigateToSmtScreen(navigation, 'ConfirmPart')}
+        />
         <QuickActionCard
           title="Check STK"
           color={colors.primary}

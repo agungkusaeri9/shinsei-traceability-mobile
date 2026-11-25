@@ -1,1 +1,1 @@
-console.log(" Script ready);
+console.log('Script ready');

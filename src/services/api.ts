@@ -39,6 +39,7 @@ export const API_ENDPOINTS = {
 
   // Parts
   PARTS: '/Parts',
+  PRODUCTS: '/Products',
 
   // Areas
   AREAS: '/Areas',

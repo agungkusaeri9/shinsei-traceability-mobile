@@ -2,6 +2,7 @@ import httpClient from '../src/services/httpClient';
 import {
   fetchOrderLotsByLotNumber,
   fetchOrderByLotAndProduct,
+  fetchSmtProductById,
 } from '../src/features/smt/services/smtService';
 
 jest.mock('../src/services/httpClient', () => ({
@@ -109,6 +110,36 @@ describe('smtService', () => {
       expect(httpClient.get).toHaveBeenCalledWith('/orders/lot', {
         params: { lotNumber: 'LOT-TEST-3', productId: 999 },
       });
+    });
+  });
+
+  describe('fetchSmtProductById', () => {
+    it('should fetch product setup and parts by product id', async () => {
+      mockSmt.mockResolvedValueOnce({
+        data: {
+          status: true,
+          message: 'Product retrieved successfully',
+          data: {
+            id: 10,
+            name: 'K59TM',
+            parts: [
+              {
+                id: 70,
+                name: 'LTR18EZPJ680J',
+                code: 'PDDM002026',
+                jetNumber: 0,
+                lineId: 1,
+                machineId: 1,
+              },
+            ],
+          },
+        },
+      });
+
+      const response = await fetchSmtProductById(10);
+
+      expect(response.data.parts[0].jetNumber).toBe(0);
+      expect(httpClient.get).toHaveBeenCalledWith('/Products/10');
     });
   });
 });

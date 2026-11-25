@@ -27,6 +27,7 @@ import PartRegisterScreen from '../features/smt/screens/PartRegisterScreen';
 import PartChangingScreen from '../features/smt/screens/PartChangingScreen';
 import FinishScreen from '../features/smt/screens/FinishScreen';
 import SmtAcceptanceScreen from '../features/smt/screens/SmtAcceptanceScreen';
+import ConfirmPartScreen from '../features/smt/screens/ConfirmPartScreen';
 import QaAssyHomeScreen from '../features/qaAssy/screens/QaAssyHomeScreen';
 import QaRegisterScreen from '../features/qaAssy/screens/QaRegisterScreen';
 import QaAddPartScreen from '../features/qaAssy/screens/QaAddPartScreen';
@@ -92,6 +93,10 @@ function AreaNavigator() {
       <AreaStack.Screen name="SmtHome" component={AreaSmtDashboard} />
       <AreaStack.Screen name="PartRegister" component={PartRegisterScreen} />
       <AreaStack.Screen name="PartChanging" component={PartChangingScreen} />
+      <AreaStack.Screen
+        name="ConfirmPart"
+        component={ConfirmPartScreen}
+      />
       <AreaStack.Screen name="Finish" component={FinishScreen} />
       <AreaStack.Screen name="SmtAcceptance" component={SmtAcceptanceScreen} />
       <AreaStack.Screen name="QaAssyHome" component={QaAssyHomeScreen} />
@@ -113,6 +118,10 @@ function SmtNavigator() {
       <SmtStack.Screen name="SmtHome" component={SmtHomeScreen} />
       <SmtStack.Screen name="PartRegister" component={PartRegisterScreen} />
       <SmtStack.Screen name="PartChanging" component={PartChangingScreen} />
+      <SmtStack.Screen
+        name="ConfirmPart"
+        component={ConfirmPartScreen}
+      />
       <SmtStack.Screen name="Finish" component={FinishScreen} />
       <SmtStack.Screen name="SmtAcceptance" component={SmtAcceptanceScreen} />
     </SmtStack.Navigator>

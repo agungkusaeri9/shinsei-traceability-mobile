@@ -199,3 +199,30 @@ export interface OrderLotProduct {
 }
 
 export type OrderLotsByLotResponse = ApiResponse<OrderLotProduct[]>;
+
+// Confirm Part product setup
+export interface SmtProductPart {
+  id: number;
+  name: string;
+  code: string;
+  quantity: number;
+  jetNumber: number;
+  lineId: number;
+  machineId: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SmtProductDetail {
+  id: number;
+  name: string;
+  code: string;
+  description: string;
+  customerId: number;
+  customerName: string;
+  createdAt: string;
+  updatedAt: string;
+  parts: SmtProductPart[];
+}
+
+export type SmtProductDetailResponse = ApiResponse<SmtProductDetail>;
