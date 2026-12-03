@@ -88,6 +88,9 @@ export const useSmtPartChangingFlow = () => {
     [],
   );
   const [orderData, setOrderData] = useState<SmtOrderData | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(
+    null,
+  );
   const [productSelect, setProductSelect] = useState('');
   const [partChangeItems, setPartChangeItems] = useState<PartChangeItem[]>([]);
   const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(
@@ -136,6 +139,7 @@ export const useSmtPartChangingFlow = () => {
       const response = await fetchOrderByLotAndProduct(lotNumber, product.id);
       if (response.status && response.data) {
         setOrderData(response.data);
+        setSelectedProductId(product.id);
 
         if (
           !Array.isArray(response.data.details) ||
@@ -447,6 +451,11 @@ export const useSmtPartChangingFlow = () => {
   };
 
   const handleFinish = async () => {
+    if (selectedProductId == null) {
+      showError('Product belum dipilih');
+      return;
+    }
+
     const invalidZNumberItem = partChangeItems.find(
       item =>
         item.replaced &&
@@ -468,7 +477,12 @@ export const useSmtPartChangingFlow = () => {
 
     setIsSubmitting(true);
     try {
-      await submitSmt({ lotNumber, partBatchIds, productSelect });
+      await submitSmt({
+        lotNumber,
+        productId: selectedProductId,
+        partBatchIds,
+        productSelect,
+      });
       showSuccess('Part Changing selesai!');
       setStep('finished');
     } catch (error) {
@@ -483,6 +497,7 @@ export const useSmtPartChangingFlow = () => {
     setLotNumber('');
     setOrderData(null);
     setAvailableProducts([]);
+    setSelectedProductId(null);
     setProductSelect('');
     setPartChangeItems([]);
     setSelectedItemIndex(null);

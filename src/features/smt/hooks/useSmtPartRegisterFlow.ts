@@ -60,6 +60,9 @@ export const useSmtPartRegisterFlow = () => {
   );
   const [orderData, setOrderData] = useState<SmtOrderData | null>(null);
   const [currentGroupIndex, setCurrentGroupIndex] = useState(0);
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(
+    null,
+  );
   const [productSelect, setProductSelect] = useState('');
   const [scannedMap, setScannedMap] = useState<Map<number, string>>(new Map());
   const [scannedBatchMap, setScannedBatchMap] = useState<Map<number, number>>(
@@ -156,6 +159,7 @@ export const useSmtPartRegisterFlow = () => {
       const response = await fetchOrderByLotAndProduct(lotNumber, product.id);
       if (response.status && response.data) {
         setOrderData(response.data);
+        setSelectedProductId(product.id);
         setCurrentGroupIndex(0);
         setScannedMap(new Map());
         setScannedBatchMap(new Map());
@@ -359,6 +363,11 @@ export const useSmtPartRegisterFlow = () => {
   };
 
   const handleFinish = async () => {
+    if (selectedProductId == null) {
+      showError('Product belum dipilih');
+      return;
+    }
+
     const partBatchIds = Array.from(scannedBatchMap.values());
     if (partBatchIds.length === 0) {
       showError('Belum ada STK yang di-scan');
@@ -367,7 +376,12 @@ export const useSmtPartRegisterFlow = () => {
 
     setIsSubmitting(true);
     try {
-      await submitSmt({ lotNumber, partBatchIds, productSelect });
+      await submitSmt({
+        lotNumber,
+        productId: selectedProductId,
+        partBatchIds,
+        productSelect,
+      });
       showSuccess('Part Register selesai!');
       setStep('finished');
     } catch (error) {
@@ -383,6 +397,7 @@ export const useSmtPartRegisterFlow = () => {
     setOrderData(null);
     setAvailableProducts([]);
     setCurrentGroupIndex(0);
+    setSelectedProductId(null);
     setProductSelect('');
     setScannedMap(new Map());
     setScannedBatchMap(new Map());

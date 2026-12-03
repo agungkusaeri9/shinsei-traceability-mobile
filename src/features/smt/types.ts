@@ -121,6 +121,7 @@ export type SmtOrderResponse = ApiResponse<SmtOrderData>;
 
 export interface SmtPayload {
   lotNumber: string;
+  productId: number;
   partBatchIds: number[];
   productSelect: string;
 }
