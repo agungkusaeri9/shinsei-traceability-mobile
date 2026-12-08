@@ -188,6 +188,35 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
     }
     if (session.pending.has(stkNumber)) return;
 
+    const partNumber = matchedPart.partNumber.trim().toLowerCase();
+    let expectedStkNumber = stkNumber;
+    let earliestKey = stkNumber.trim().toLowerCase();
+
+    for (const part of requirements.availableParts) {
+      if (
+        !part.stkNumber ||
+        part.partNumber.trim().toLowerCase() !== partNumber ||
+        session.batches.has(part.stkNumber)
+      ) {
+        continue;
+      }
+
+      // The fixed-width YYYYMMDDXXXX format sorts by date, then sequence.
+      const stkKey = part.stkNumber.trim().toLowerCase();
+      if (stkKey && stkKey < earliestKey) {
+        expectedStkNumber = part.stkNumber;
+        earliestKey = stkKey;
+      }
+    }
+
+    if (expectedStkNumber !== stkNumber) {
+      const message = session.pending.has(expectedStkNumber)
+        ? `Tunggu validasi ${expectedStkNumber} selesai, lalu scan ${stkNumber} lagi.`
+        : `Scan ${expectedStkNumber} terlebih dahulu.`;
+      showError(message, 'Urutan FIFO Stock Out');
+      return;
+    }
+
     session.pending.add(stkNumber);
     setPendingCount(session.pending.size);
     try {
