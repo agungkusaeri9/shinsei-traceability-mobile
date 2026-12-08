@@ -376,11 +376,14 @@ export interface MaterialFeedingResponse {
 
 export type OrderStatus =
   | 'created'
+  | 'partial'
   | 'submitted'
   | 'processing'
   | 'finished'
   | 'completed'
   | string;
+
+export type StockOutOrderStatus = 'created' | 'partial';
 
 export interface FetchOrdersParams {
   status?: OrderStatus;

@@ -22,6 +22,7 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
   const {
     step,
     loadingOrders,
+    orderStatuses,
     selectedOrderId,
     selectedOrder,
     loadingOrderDetail,
@@ -36,6 +37,7 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
     headerSubtitle,
     flatListRef,
     onRefresh,
+    handleToggleOrderStatus,
     handleSelectOrder,
     handleFetchOrder,
     handleStartScan,
@@ -63,6 +65,8 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
             refreshing={refreshing}
             onRefresh={onRefresh}
             loadingOrders={loadingOrders}
+            orderStatuses={orderStatuses}
+            onToggleOrderStatus={handleToggleOrderStatus}
             orderOptions={orderDropdownOptions}
             selectedOrderId={selectedOrderId}
             onSelectOrder={handleSelectOrder}

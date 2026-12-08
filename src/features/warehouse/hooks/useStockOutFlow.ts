@@ -19,6 +19,7 @@ import type {
   OrderSummary,
   AvailablePart,
   MissingPart,
+  StockOutOrderStatus,
 } from '../types';
 
 export type StockOutStep = 'select_wo' | 'confirm_wo' | 'scanning' | 'finished';
@@ -36,6 +37,9 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
 
   const [step, setStep] = useState<StockOutStep>('select_wo');
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [orderStatuses, setOrderStatuses] = useState<StockOutOrderStatus[]>([
+    'created',
+  ]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -47,24 +51,40 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const scannedStkNumbersRef = useRef<Set<string>>(new Set());
 
-  const loadOrders = async () => {
+  const orderRequestIdRef = useRef(0);
+
+  const loadOrders = useCallback(async () => {
+    const requestId = ++orderRequestIdRef.current;
     setLoadingOrders(true);
     try {
-      const [createdOrders, partialOrders] = await Promise.all([
-        fetchOrders({ status: 'created' }),
-        fetchOrders({ status: 'partial' }),
-      ]);
-      const list1 = Array.isArray(createdOrders) ? createdOrders : [];
-      const list2 = Array.isArray(partialOrders) ? partialOrders : [];
-      const combinedMap = new Map();
-      [...list1, ...list2].forEach(o => combinedMap.set(o.id, o));
-      setOrders(Array.from(combinedMap.values()));
-    } catch (error: any) {
+      const responses = await Promise.all(
+        orderStatuses.map(status => fetchOrders({ status })),
+      );
+      if (requestId !== orderRequestIdRef.current) return;
+
+      const combinedMap = new Map<number, OrderSummary>();
+      responses.forEach(response => {
+        if (Array.isArray(response)) {
+          response.forEach(order => combinedMap.set(order.id, order));
+        }
+      });
+      const nextOrders = Array.from(combinedMap.values());
+      const availableOrderIds = new Set(nextOrders.map(order => order.id));
+      setOrders(nextOrders);
+      setSelectedOrderId(current =>
+        current !== null && availableOrderIds.has(current) ? current : null,
+      );
+    } catch (error) {
+      if (requestId !== orderRequestIdRef.current) return;
+      setOrders([]);
+      setSelectedOrderId(null);
       showError(getErrorMessage(error, 'Gagal memuat data Order'));
     } finally {
-      setLoadingOrders(false);
+      if (requestId === orderRequestIdRef.current) {
+        setLoadingOrders(false);
+      }
     }
-  };
+  }, [orderStatuses]);
 
   // Refetch orders when screen is focused
   useFocusEffect(
@@ -72,14 +92,22 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
       if (step === 'select_wo') {
         loadOrders();
       }
-    }, [step]),
+    }, [loadOrders, step]),
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadOrders();
     setRefreshing(false);
-  }, []);
+  }, [loadOrders]);
+
+  const handleToggleOrderStatus = (status: StockOutOrderStatus) => {
+    setOrderStatuses(current =>
+      current.includes(status)
+        ? current.filter(item => item !== status)
+        : [...current, status],
+    );
+  };
 
   // Build dropdown options from orders
   const orderDropdownOptions = orders.map(o => ({
@@ -242,6 +270,7 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
     setStep,
     orders,
     loadingOrders,
+    orderStatuses,
     selectedOrderId,
     selectedOrder,
     loadingOrderDetail,
@@ -259,6 +288,7 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
     flatListRef,
     loadOrders,
     onRefresh,
+    handleToggleOrderStatus,
     handleSelectOrder,
     handleFetchOrder,
     handleStartScan,
