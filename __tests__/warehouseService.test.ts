@@ -5,12 +5,14 @@ import {
   createMaker,
   createSupplier,
   fetchMakers,
+  fetchOrdersByOrderNumbers,
   fetchStkData,
   fetchSuppliers,
   getExpiredDateTwoWeeks,
   registerPartAcceptance,
   stockIn,
   submitMaterialFeeding,
+  submitMaterialFeedingByOrderNumbers,
 } from '../src/features/warehouse/services/warehouseService';
 
 jest.mock('../src/services/httpClient', () => ({
@@ -222,6 +224,41 @@ describe('warehouseService', () => {
       await expect(submitMaterialFeeding(payload)).resolves.toEqual(result);
       expect(mockPost).toHaveBeenCalledWith(
         API_ENDPOINTS.MATERIAL_FEEDINGS,
+        payload,
+      );
+    });
+  });
+
+  describe('multi-order stock out', () => {
+    it('requests combined requirements with repeated, encoded order numbers', async () => {
+      const requirements = { orders: [], availableParts: [], missingParts: [] };
+      mockGet.mockResolvedValueOnce({
+        data: { status: true, message: 'Success', data: requirements },
+      });
+
+      await expect(
+        fetchOrdersByOrderNumbers(['ord-1', 'ord1.1 & 2']),
+      ).resolves.toEqual(requirements);
+      expect(mockGet).toHaveBeenCalledWith(
+        '/Orders/ByOrderNumbers?orderNumbers=ord-1&orderNumbers=ord1.1%20%26%202',
+      );
+    });
+
+    it('posts all order numbers and reports business errors', async () => {
+      const payload = {
+        orderNumbers: ['ord-1', 'ord1.1'],
+        processedDate: '2026-12-07T03:14:23.803Z',
+        materialFeedingItems: [{ partBatchId: 101 }],
+      };
+      mockPost.mockResolvedValueOnce({
+        data: { status: false, message: 'Part batch unavailable' },
+      });
+
+      await expect(submitMaterialFeedingByOrderNumbers(payload)).rejects.toThrow(
+        'Part batch unavailable',
+      );
+      expect(mockPost).toHaveBeenCalledWith(
+        '/MaterialFeedings/ByOrderNumbers',
         payload,
       );
     });

@@ -56,8 +56,10 @@ export const API_ENDPOINTS = {
   PART_ACCEPTANCES: '/PartAcceptances',
   WH_STOCK_INS: '/wh-stock-ins',
   ORDERS: '/Orders',
+  ORDERS_BY_ORDER_NUMBERS: '/Orders/ByOrderNumbers',
   ORDER_LOTS_SEARCH: '/OrderLots/search',
   MATERIAL_FEEDINGS: '/MaterialFeedings',
+  MATERIAL_FEEDINGS_BY_ORDER_NUMBERS: '/MaterialFeedings/ByOrderNumbers',
   // QA & ASSY
   ASSY: '/assy',
   ASSY_FINISH: '/assy/finish',

@@ -2,6 +2,7 @@ import httpClient from './httpClient';
 import { API_ENDPOINTS } from './api';
 import type { ApiResponse } from '../types';
 import type {
+  CombinedOrderRequirements,
   FetchOrdersParams,
   Order,
   OrderSummary,
@@ -43,4 +44,19 @@ export const fetchOrderById = async (id: number): Promise<Order> => {
     `${API_ENDPOINTS.ORDERS}/${id}`,
   );
   return unwrapOrderResponse<Order>(response.data.data);
+};
+
+export const fetchOrdersByOrderNumbers = async (
+  orderNumbers: string[],
+): Promise<CombinedOrderRequirements> => {
+  const query = orderNumbers
+    .map(orderNumber => `orderNumbers=${encodeURIComponent(orderNumber)}`)
+    .join('&');
+  const { data: response } = await httpClient.get<
+    ApiResponse<CombinedOrderRequirements>
+  >(`${API_ENDPOINTS.ORDERS_BY_ORDER_NUMBERS}?${query}`);
+  if (response.status === false) {
+    throw new Error(response.message || 'Gagal memuat detail Order');
+  }
+  return response.data;
 };

@@ -1,15 +1,21 @@
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
-import { Factory, AlertCircle } from 'lucide-react-native';
+import {
+  Factory,
+  AlertCircle,
+  ClipboardList,
+  ScanBarcode,
+} from 'lucide-react-native';
 import { colors, shadows } from '../../../../theme';
 import Button from '../../../../components/Button';
 import DetailRow from '../../../../components/DetailRow';
 import InfoBanner from '../InfoBanner';
 import MissingPartsList from './MissingPartsList';
-import type { Order, MissingPart } from '../../types';
+import StockOutCollapsibleSection from './StockOutCollapsibleSection';
+import type { OrderSummary, MissingPart } from '../../types';
 
 type Props = {
-  order: Order;
+  orders: OrderSummary[];
   availableCount: number;
   missingParts: MissingPart[];
   onBack: () => void;
@@ -18,44 +24,66 @@ type Props = {
 
 /** Stock Out step 2: review Work Order detail before scanning. */
 const StockOutConfirmOrder: React.FC<Props> = ({
-  order,
+  orders,
   availableCount,
   missingParts,
   onBack,
   onStartScan,
 }) => (
-  <ScrollView
-    showsVerticalScrollIndicator={false}
-    contentContainerStyle={styles.scrollContent}
-    keyboardShouldPersistTaps="handled">
-    <InfoBanner
-      icon={<Factory color={colors.orange} size={20} />}
-      text="Pastikan data Order sudah benar sebelum memulai scan"
-      bgColor={`${colors.orange}12`}
-    />
+  <View style={styles.container}>
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+    >
+      <InfoBanner
+        icon={<Factory color={colors.orange} size={20} />}
+        text="Pastikan data Order sudah benar sebelum memulai scan"
+        bgColor={`${colors.orange}12`}
+      />
 
-    {/* Order Detail Card */}
-    <View style={styles.detailCard}>
-      <DetailRow layout="column" label="Order Number" value={order.orderNumber} />
-      <DetailRow layout="column" label="PO Number" value={order.poNumber} />
-      <DetailRow layout="column" label="Customer" value={order.customer?.name ?? 'N/A'} />
-      <DetailRow layout="column" label="Model" value={order.product?.name ?? 'N/A'} />
-      <DetailRow layout="column" label="Lot Number" value={order.lotNumber} />
-      <DetailRow layout="column" label="STK Tersedia" value={String(order.availableParts?.length ?? 0)} />
-      <DetailRow layout="column" label="STK Belum Tersedia" value={String(order.missingParts?.length ?? 0)} />
-    </View>
-
-    {availableCount === 0 && (
-      <View style={styles.missingBanner}>
-        <AlertCircle color={colors.warning ?? '#F59E0B'} size={16} />
-        <Text style={styles.missingBannerText}>
-          Tidak ada STK yang tersedia — berikut part yang belum tersedia di
-          gudang
-        </Text>
+      <View style={styles.stockSummary}>
+        <ScanBarcode color={colors.primary} size={20} />
+        <Text style={styles.stockLabel}>STK siap di-scan</Text>
+        <Text style={styles.stockCount}>{availableCount}</Text>
       </View>
-    )}
 
-    <MissingPartsList parts={missingParts} />
+      <StockOutCollapsibleSection
+        title="Detail Order"
+        summary={
+          orders.length === 1
+            ? orders[0].orderNumber
+            : `${orders.length} order dipilih`
+        }
+        icon={<ClipboardList color={colors.orange} size={18} />}
+        accent={colors.orange}
+        initiallyExpanded={orders.length === 1}
+      >
+        {orders.map((order, index) => (
+          <View
+            style={[styles.order, index > 0 && styles.orderDivider]}
+            key={order.id}
+          >
+            <Text style={styles.orderNumber}>{order.orderNumber}</Text>
+            <DetailRow label="PO Number" value={order.poNumber} />
+            <DetailRow label="Customer" value={order.customerName || 'N/A'} />
+            <DetailRow label="Model" value={order.productName || 'N/A'} />
+            <DetailRow label="Lot Number" value={order.lotNumber} />
+          </View>
+        ))}
+      </StockOutCollapsibleSection>
+
+      {availableCount === 0 && (
+        <View style={styles.missingBanner}>
+          <AlertCircle color={colors.warning} size={16} />
+          <Text style={styles.missingBannerText}>
+            Proses scan belum bisa dimulai karena STK belum tersedia.
+          </Text>
+        </View>
+      )}
+
+      <MissingPartsList parts={missingParts} />
+    </ScrollView>
 
     <View style={styles.buttonRow}>
       <Button
@@ -71,22 +99,49 @@ const StockOutConfirmOrder: React.FC<Props> = ({
         style={styles.halfBtn}
       />
     </View>
-
-    <View style={{ height: 40 }} />
-  </ScrollView>
+  </View>
 );
 
 const styles = StyleSheet.create({
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  halfBtn: { flex: 1, paddingVertical: 12 },
-  // Detail Card
-  detailCard: {
+  container: { flex: 1 },
+  scrollContent: { padding: 12 },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceVariant,
+  },
+  halfBtn: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  stockSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    padding: 14,
+    marginBottom: 12,
     ...shadows.sm,
+  },
+  stockLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  stockCount: { fontSize: 20, fontWeight: '800', color: colors.primary },
+  order: { paddingVertical: 12 },
+  orderDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceVariant,
+  },
+  orderNumber: {
+    marginBottom: 4,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   missingBanner: {
     flexDirection: 'row',

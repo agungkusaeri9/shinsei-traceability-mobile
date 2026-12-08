@@ -234,6 +234,12 @@ export interface MissingPart {
   stkCount: number;
 }
 
+export interface CombinedOrderRequirements {
+  orders: OrderSummary[];
+  availableParts: AvailablePart[];
+  missingParts: MissingPart[];
+}
+
 export interface Order {
   id: number;
   poNumber: string;
@@ -365,6 +371,11 @@ export interface MaterialFeedingPayload {
   processedDate: string;
   materialFeedingItems: MaterialFeedingItem[];
 }
+
+export type MaterialFeedingByOrderNumbersPayload = Omit<
+  MaterialFeedingPayload,
+  'orderId'
+> & { orderNumbers: string[] };
 
 export interface MaterialFeedingResponse {
   id: number;

@@ -87,8 +87,8 @@ android {
         applicationId "com.shinseitraceabilitysystemmobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "1.4.2"
+        versionCode 8
+        versionName "1.4.3"
     }
     signingConfigs {
         debug {
