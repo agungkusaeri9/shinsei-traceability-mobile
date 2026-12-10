@@ -17,6 +17,7 @@ type Props = {
   iconBgColor: string;
   onBack: () => void;
   rightSlot?: React.ReactNode;
+  compact?: boolean;
 };
 
 const WarehouseHeader: React.FC<Props> = ({
@@ -26,6 +27,7 @@ const WarehouseHeader: React.FC<Props> = ({
   iconBgColor,
   onBack,
   rightSlot,
+  compact = false,
 }) => {
   const insets = useSafeAreaInsets();
 
@@ -35,19 +37,31 @@ const WarehouseHeader: React.FC<Props> = ({
         barStyle="light-content"
         backgroundColor={colors.headerWarehouse}
       />
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+      <View
+        style={[
+          styles.header,
+          compact && styles.compactHeader,
+          { paddingTop: insets.top + (compact ? 4 : 12) },
+        ]}
+      >
         <View style={styles.headerRow}>
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={onBack}
-            style={styles.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali"
+            style={[styles.backBtn, compact && styles.compactBackBtn]}
           >
             <ChevronLeft color={colors.textInverse} size={24} />
           </TouchableOpacity>
 
           <View style={styles.headerCenter}>
             <View
-              style={[styles.headerIconBadge, { backgroundColor: iconBgColor }]}
+              style={[
+                styles.headerIconBadge,
+                compact && styles.compactIconBadge,
+                { backgroundColor: iconBgColor },
+              ]}
             >
               {icon}
             </View>
@@ -75,7 +89,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  compactHeader: { paddingBottom: 4 },
   backBtn: { width: 34, height: 40, justifyContent: 'center' },
+  compactBackBtn: { width: 44, minHeight: 44 },
   headerCenter: {
     flex: 1,
     flexDirection: 'row',
@@ -90,6 +106,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: { fontSize: 17, fontWeight: '700', color: colors.textInverse },
+  compactIconBadge: { width: 32, height: 32 },
   headerSubtitle: { fontSize: 12, color: colors.textHeaderMuted },
   rightSlot: {
     alignItems: 'center',

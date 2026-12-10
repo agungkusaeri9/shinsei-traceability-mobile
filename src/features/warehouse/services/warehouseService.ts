@@ -11,6 +11,7 @@ import {
   StockInPayload,
   StockInResponse,
   MaterialFeedingPayload,
+  MaterialFeedingByOrderNumbersPayload,
   MaterialFeedingResponse,
   StkResponse,
   CheckStkLocationPayload,
@@ -127,7 +128,11 @@ export const fetchStkData = async (stkNumber: string): Promise<StkResponse> => {
 
 // ─── Orders ──────────────────────────────────────────────────────────────
 
-export { fetchOrders, fetchOrderById } from '../../../services/orderService';
+export {
+  fetchOrders,
+  fetchOrderById,
+  fetchOrdersByOrderNumbers,
+} from '../../../services/orderService';
 
 // ─── Material Feedings (Stock Out) ──────────────────────────────────────
 
@@ -139,6 +144,18 @@ export const submitMaterialFeeding = async (
     data,
   );
   return response.data.data;
+};
+
+export const submitMaterialFeedingByOrderNumbers = async (
+  payload: MaterialFeedingByOrderNumbersPayload,
+): Promise<void> => {
+  const { data: response } = await httpClient.post<ApiResponse<unknown>>(
+    API_ENDPOINTS.MATERIAL_FEEDINGS_BY_ORDER_NUMBERS,
+    payload,
+  );
+  if (response.status === false) {
+    throw new Error(response.message || 'Gagal memproses Stock Out');
+  }
 };
 
 // ─── Utility ───────────────────────────────────────────────────────────────

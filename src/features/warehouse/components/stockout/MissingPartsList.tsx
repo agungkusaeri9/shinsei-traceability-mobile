@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AlertCircle } from 'lucide-react-native';
 import { colors } from '../../../../theme';
+import StockOutCollapsibleSection from './StockOutCollapsibleSection';
 import type { MissingPart } from '../../types';
 
 type Props = {
@@ -13,50 +14,47 @@ const MissingPartsList: React.FC<Props> = ({ parts }) => {
   if (parts.length === 0) {
     return null;
   }
+
+  const missingCount = parts.reduce((total, part) => total + part.stkCount, 0);
+
   return (
-    <View style={styles.missingSection}>
-      <Text style={styles.missingSectionTitle}>Part Belum Tersedia</Text>
-      {parts.map((p, i) => (
-        <View key={`missing-${i}`} style={styles.missingItem}>
-          <AlertCircle color={colors.warning ?? '#F59E0B'} size={14} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.missingPartNumber}>{p.partNumber}</Text>
-            <Text style={styles.missingPartCount}>Qty kurang: {p.stkCount}</Text>
-          </View>
+    <StockOutCollapsibleSection
+      title="Part Belum Tersedia"
+      summary={`${parts.length} part · kurang ${missingCount} STK`}
+      icon={<AlertCircle color={colors.warning} size={18} />}
+      accent={colors.warning}
+    >
+      {parts.map((part, index) => (
+        <View
+          key={part.partId}
+          style={[styles.item, index > 0 && styles.itemDivider]}
+        >
+          <Text style={styles.partNumber}>{part.partNumber}</Text>
+          <Text style={styles.quantity}>Kurang {part.stkCount} STK</Text>
         </View>
       ))}
-    </View>
+    </StockOutCollapsibleSection>
   );
 };
 
 const styles = StyleSheet.create({
-  missingSection: {
-    marginTop: 12,
-    marginBottom: 12,
-    backgroundColor: '#FEF3C710',
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#F59E0B20',
-  },
-  missingSectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#B45309',
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  missingItem: {
+  item: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F59E0B15',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
   },
-  missingPartNumber: { fontSize: 13, fontWeight: '600', color: '#92400E' },
-  missingPartCount: { fontSize: 11, color: '#B45309', marginTop: 2 },
+  itemDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceVariant,
+  },
+  partNumber: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  quantity: { fontSize: 12, fontWeight: '600', color: '#92400E' },
 });
 
 export default MissingPartsList;

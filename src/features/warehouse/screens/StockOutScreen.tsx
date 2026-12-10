@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { ArrowUpFromLine } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { WarehouseStackParamList } from '../../../types';
@@ -22,51 +23,55 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
   const {
     step,
     loadingOrders,
-    selectedOrderId,
-    selectedOrder,
+    orderStatuses,
+    selectedOrderNumbers,
+    requirements,
     loadingOrderDetail,
     scannedStkNumbers,
     isSubmitting,
     refreshing,
-    setDropdownOpen,
-    sortedAvailableParts,
+    pendingCount,
     availableCount,
     missingParts,
     orderDropdownOptions,
     headerSubtitle,
-    flatListRef,
     onRefresh,
-    handleSelectOrder,
+    handleToggleOrderStatus,
+    handleSelectOrders,
     handleFetchOrder,
     handleStartScan,
     handleSubmit,
     handleReset,
+    handleBackToSelection,
     handleBackHeader,
   } = flow;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
       <WarehouseHeader
         title="Stock Out"
         subtitle={headerSubtitle}
         icon={<ArrowUpFromLine color={colors.orange} size={18} />}
         iconBgColor={`${colors.orange}25`}
         onBack={handleBackHeader}
+        compact={step === 'select_wo'}
       />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.contentContainer}>
+        style={styles.contentContainer}
+      >
         {/* ── Step 1: Select Order ──────────────────────── */}
         {step === 'select_wo' && (
           <StockOutSelectOrder
             refreshing={refreshing}
             onRefresh={onRefresh}
             loadingOrders={loadingOrders}
+            orderStatuses={orderStatuses}
+            onToggleOrderStatus={handleToggleOrderStatus}
             orderOptions={orderDropdownOptions}
-            selectedOrderId={selectedOrderId}
-            onSelectOrder={handleSelectOrder}
-            onToggleDropdown={setDropdownOpen}
+            selectedOrderNumbers={selectedOrderNumbers}
+            onSelectOrders={handleSelectOrders}
             onSearch={handleFetchOrder}
             loadingOrderDetail={loadingOrderDetail}
             onCancel={() => navigation.goBack()}
@@ -74,47 +79,44 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
         )}
 
         {/* ── Step 2: Confirm Order ─────────────────────── */}
-        {step === 'confirm_wo' && selectedOrder && (
+        {step === 'confirm_wo' && requirements && (
           <StockOutConfirmOrder
-            order={selectedOrder}
+            orders={requirements.orders}
             availableCount={availableCount}
             missingParts={missingParts}
-            onBack={handleReset}
+            onBack={handleBackToSelection}
             onStartScan={handleStartScan}
           />
         )}
 
         {/* ── Step 3: Scanning ──────────────────────────── */}
-        {step === 'scanning' && selectedOrder && (
+        {step === 'scanning' && requirements && (
           <StockOutScanningList
-            listRef={flatListRef}
-            parts={sortedAvailableParts}
+            parts={requirements.availableParts}
             scannedStkNumbers={scannedStkNumbers}
             scannedCount={scannedStkNumbers.size}
             availableCount={availableCount}
             missingParts={missingParts}
             isSubmitting={isSubmitting}
+            pendingCount={pendingCount}
             onSubmit={handleSubmit}
             onCancel={handleReset}
           />
         )}
 
         {/* ── Step 4: Finished ──────────────────────────── */}
-        {step === 'finished' && selectedOrder && (
+        {step === 'finished' && requirements && (
           <FinishedView
             title="Stock Out Selesai!"
-            subtitle={`Semua STK Number untuk ${selectedOrder.orderNumber} berhasil di-scan`}
+            subtitle={`Stock Out untuk ${requirements.orders.length} Order berhasil diproses`}
             summary={
               <>
                 <DetailRow
                   layout="column"
                   label="Order Number"
-                  value={selectedOrder.orderNumber}
-                />
-                <DetailRow
-                  layout="column"
-                  label="Customer"
-                  value={selectedOrder.customer?.name ?? 'N/A'}
+                  value={requirements.orders
+                    .map(order => order.orderNumber)
+                    .join(', ')}
                 />
                 <DetailRow
                   layout="column"
@@ -128,7 +130,7 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
           />
         )}
       </KeyboardAvoidingView>
-    </View>
+    </SafeAreaView>
   );
 };
 

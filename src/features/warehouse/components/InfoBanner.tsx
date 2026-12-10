@@ -6,13 +6,15 @@ type Props = {
   icon: React.ReactNode;
   text: string;
   bgColor?: string;
+  compact?: boolean;
 };
 
-const InfoBanner: React.FC<Props> = ({ icon, text, bgColor }) => {
+const InfoBanner: React.FC<Props> = ({ icon, text, bgColor, compact }) => {
   return (
     <View
       style={[
         styles.banner,
+        compact && styles.compactBanner,
         bgColor ? { backgroundColor: bgColor } : undefined,
       ]}
     >
@@ -32,6 +34,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 20,
   },
+  compactBanner: { padding: 8, marginBottom: 4, gap: 8 },
   text: { flex: 1, fontSize: 13, color: colors.textSecondary },
 });
 
