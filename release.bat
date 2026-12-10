@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ========================================================
-echo   Shinsei Traceability Mobile - Local Build ^& Release
+echo   Shinsei Traceability Mobile - Tag ^& GitHub Actions Release
 echo ========================================================
 echo.
 
@@ -16,20 +16,6 @@ if errorlevel 1 (
 where git >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Git tidak ditemukan di PATH.
-    goto :fail
-)
-
-where gh >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] GitHub CLI ^(gh^) tidak ditemukan di PATH.
-    echo         Install dari: https://cli.github.com/
-    goto :fail
-)
-
-gh auth status >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] GitHub CLI belum login. Jalankan perintah ini dulu:
-    echo         gh auth login
     goto :fail
 )
 
@@ -98,66 +84,33 @@ if errorlevel 1 (
     goto :ask_code
 )
 
-set "REL_NOTES="
-set /p "REL_NOTES=Release notes (kosongkan untuk auto-generate dari commit): "
-
-set "APK_FILE_NAME=shinsei-traceability-%REL_TAG%.apk"
-set "APK_OUTPUT_DIR=%~dp0android\app\build\outputs\apk\release"
-set "APK_RAW_PATH=%APK_OUTPUT_DIR%\app-release.apk"
-set "APK_RELEASE_PATH=%APK_OUTPUT_DIR%\%APK_FILE_NAME%"
-set "VERSION_JSON_PATH=%APK_OUTPUT_DIR%\version.json"
-
 echo.
 echo --------------------------------------------------------
 echo   Ringkasan Release:
 echo   - Tag GitHub   : %REL_TAG%
 echo   - Version Name : %REL_VERSION%
 echo   - Version Code : %NEW_VERSION_CODE%
-echo   - File APK     : %APK_FILE_NAME%
+echo   - Proses       : Bump versi, commit, push tag ke GitHub
+echo                    ^(Build APK ^& Release otomatis di GitHub Actions^)
 echo --------------------------------------------------------
 set "CONFIRM="
-set /p "CONFIRM=Lanjutkan build APK ^& upload ke GitHub Releases? [Y/n]: "
+set /p "CONFIRM=Lanjutkan bump versi ^& push tag ke GitHub? [Y/n]: "
 if /i "%CONFIRM%"=="n" (
     echo Dibatalkan oleh user.
     goto :end
 )
 
 echo.
-echo [1/5] Mengupdate versi di package.json, appVersion.ts, dan build.gradle...
+echo [1/3] Mengupdate versi di package.json, package-lock.json, appVersion.ts, dan build.gradle...
 node "scripts\release-version.js" bump "%REL_VERSION%" "%NEW_VERSION_CODE%"
-if errorlevel 1 goto :fail
-
-echo.
-echo [2/5] Menjalankan Gradle assembleRelease ^(butuh beberapa menit^)...
-pushd "%~dp0android"
-call gradlew.bat assembleRelease
-set "BUILD_ERR=%ERRORLEVEL%"
-popd
-if not "%BUILD_ERR%"=="0" (
-    echo [ERROR] Build APK gagal. Mengembalikan perubahan versi...
-    git checkout -- package.json src/config/appVersion.ts android/app/build.gradle
-    goto :fail
-)
-
-if not exist "%APK_RAW_PATH%" (
-    echo [ERROR] File APK tidak ditemukan di: "%APK_RAW_PATH%"
-    goto :fail
-)
-
-echo.
-echo [3/5] Menyiapkan file APK ^& metadata version.json...
-copy /y "%APK_RAW_PATH%" "%APK_RELEASE_PATH%" >nul
 if errorlevel 1 (
-    echo [ERROR] Gagal menyalin file APK ke "%APK_RELEASE_PATH%".
+    git checkout -- package.json package-lock.json src/config/appVersion.ts android/app/build.gradle >nul 2>&1
     goto :fail
 )
 
-node "scripts\release-version.js" metadata "%REL_VERSION%" "%NEW_VERSION_CODE%" "%REL_TAG%" "%APK_FILE_NAME%" "%VERSION_JSON_PATH%"
-if errorlevel 1 goto :fail
-
 echo.
-echo [4/5] Commit perubahan versi, buat tag "%REL_TAG%", dan push ke origin...
-git add package.json src/config/appVersion.ts android/app/build.gradle
+echo [2/3] Commit perubahan versi dan membuat tag "%REL_TAG%"...
+git add package.json package-lock.json src/config/appVersion.ts android/app/build.gradle
 if errorlevel 1 goto :fail
 
 git diff --cached --quiet
@@ -171,6 +124,8 @@ if errorlevel 1 (
 git tag -a "%REL_TAG%" -m "Release %REL_TAG%"
 if errorlevel 1 goto :fail
 
+echo.
+echo [3/3] Push commit dan tag "%REL_TAG%" ke origin...
 git push origin HEAD
 if errorlevel 1 (
     echo [ERROR] Gagal push commit ke origin. Cek koneksi/akses GitHub.
@@ -184,21 +139,10 @@ if errorlevel 1 (
 )
 
 echo.
-echo [5/5] Membuat GitHub Release ^& mengupload APK...
-if "%REL_NOTES%"=="" (
-    gh release create "%REL_TAG%" "%APK_RELEASE_PATH%" "%VERSION_JSON_PATH%" --title "%REL_TAG%" --generate-notes
-) else (
-    gh release create "%REL_TAG%" "%APK_RELEASE_PATH%" "%VERSION_JSON_PATH%" --title "%REL_TAG%" --notes "%REL_NOTES%"
-)
-if errorlevel 1 (
-    echo [ERROR] Gagal membuat GitHub Release atau mengupload asset.
-    goto :fail
-)
-
-echo.
 echo ========================================================
-echo   SUKSES! Release %REL_TAG% berhasil di-upload ke GitHub.
-echo   File APK lokal: %APK_RELEASE_PATH%
+echo   SUKSES! Tag %REL_TAG% berhasil di-push ke GitHub.
+echo   GitHub Actions sedang menjalankan build APK ^& release.
+echo   Cek progresnya di tab Actions pada repository GitHub.
 echo ========================================================
 echo.
 pause

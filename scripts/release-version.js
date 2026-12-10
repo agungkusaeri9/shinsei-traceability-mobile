@@ -5,6 +5,7 @@ const path = require('path');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PACKAGE_JSON_PATH = path.join(ROOT_DIR, 'package.json');
+const PACKAGE_LOCK_PATH = path.join(ROOT_DIR, 'package-lock.json');
 const APP_VERSION_PATH = path.join(ROOT_DIR, 'src', 'config', 'appVersion.ts');
 const BUILD_GRADLE_PATH = path.join(ROOT_DIR, 'android', 'app', 'build.gradle');
 
@@ -65,6 +66,19 @@ function bumpVersion(version, versionCodeRaw) {
     throw new Error('Gagal mengupdate version di package.json');
   }
   fs.writeFileSync(PACKAGE_JSON_PATH, pkgUpdated, 'utf8');
+
+  // 1b. Update package-lock.json so npm ci stays in sync across releases
+  if (fs.existsSync(PACKAGE_LOCK_PATH)) {
+    const lockRaw = fs.readFileSync(PACKAGE_LOCK_PATH, 'utf8');
+    const eol = lockRaw.includes('\r\n') ? '\r\n' : '\n';
+    const lockJson = JSON.parse(lockRaw);
+    lockJson.version = version;
+    if (lockJson.packages && lockJson.packages['']) {
+      lockJson.packages[''].version = version;
+    }
+    const lockFormatted = JSON.stringify(lockJson, null, 2).replace(/\n/g, eol) + eol;
+    fs.writeFileSync(PACKAGE_LOCK_PATH, lockFormatted, 'utf8');
+  }
 
   // 2. Update src/config/appVersion.ts
   const appVersionRaw = fs.readFileSync(APP_VERSION_PATH, 'utf8');
