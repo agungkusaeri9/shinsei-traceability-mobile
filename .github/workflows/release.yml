@@ -1,0 +1,208 @@
+name: Mobile Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build APK & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Validate tag and resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          while IFS='=' read -r k v; do
+            export "$k=$v"
+          done < <(node scripts/release-version.js validate "${GITHUB_REF_NAME}")
+
+          while IFS='=' read -r k v; do
+            export "$k=$v"
+          done < <(node scripts/release-version.js info)
+
+          if [ "$VERSION_NAME" = "$REL_VERSION" ]; then
+            TARGET_VERSION_CODE="$VERSION_CODE"
+            NEEDS_BUMP="false"
+          else
+            # Fallback when tag was pushed directly without running release.bat bump first
+            TARGET_VERSION_CODE="$NEXT_VERSION_CODE"
+            NEEDS_BUMP="true"
+          fi
+
+          APK_FILE_NAME="shinsei-traceability-${REL_TAG}.apk"
+
+          {
+            echo "tag=${REL_TAG}"
+            echo "version=${REL_VERSION}"
+            echo "version_code=${TARGET_VERSION_CODE}"
+            echo "needs_bump=${NEEDS_BUMP}"
+            echo "apk_file_name=${APK_FILE_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved release: tag=${REL_TAG}, version=${REL_VERSION}, versionCode=${TARGET_VERSION_CODE}, needsBump=${NEEDS_BUMP}"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test -- --ci --forceExit
+
+      - name: Sync version files to tag (if needed)
+        if: ${{ steps.version.outputs.needs_bump == 'true' }}
+        run: |
+          node scripts/release-version.js bump \
+            "${{ steps.version.outputs.version }}" \
+            "${{ steps.version.outputs.version_code }}"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=""
+
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          elif [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager tidak ditemukan di ${SDK_ROOT}"
+            exit 1
+          fi
+
+          echo "Using sdkmanager: ${SDKMANAGER}"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          SDK_EXIT=${PIPESTATUS[1]}
+          set -o pipefail
+
+          if [ "$SDK_EXIT" -ne 0 ]; then
+            exit "$SDK_EXIT"
+          fi
+
+          echo "ANDROID_SDK_DIR=${SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Cache Android SDK, NDK, and CMake build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_DIR }}/platforms/android-36
+            ${{ env.ANDROID_SDK_DIR }}/build-tools/36.0.0
+            ${{ env.ANDROID_SDK_DIR }}/ndk/27.1.12297006
+            android/app/.cxx
+          key: ${{ runner.os }}-android-arm64-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-android-arm64-
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Android Release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease \
+            --no-daemon \
+            --parallel \
+            --build-cache \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+
+      - name: Prepare APK and version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_OUTPUT_DIR="android/app/build/outputs/apk/release"
+          APK_RAW_PATH="${APK_OUTPUT_DIR}/app-release.apk"
+          APK_RELEASE_PATH="${APK_OUTPUT_DIR}/${{ steps.version.outputs.apk_file_name }}"
+          VERSION_JSON_PATH="${APK_OUTPUT_DIR}/version.json"
+
+          if [ ! -f "$APK_RAW_PATH" ]; then
+            echo "::error::File APK tidak ditemukan di ${APK_RAW_PATH}"
+            exit 1
+          fi
+
+          cp "$APK_RAW_PATH" "$APK_RELEASE_PATH"
+
+          node scripts/release-version.js metadata \
+            "${{ steps.version.outputs.version }}" \
+            "${{ steps.version.outputs.version_code }}" \
+            "${{ steps.version.outputs.tag }}" \
+            "${{ steps.version.outputs.apk_file_name }}" \
+            "$VERSION_JSON_PATH"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinsei-traceability-${{ steps.version.outputs.tag }}
+          path: |
+            android/app/build/outputs/apk/release/${{ steps.version.outputs.apk_file_name }}
+            android/app/build/outputs/apk/release/version.json
+          retention-days: 30
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REL_TAG="${{ steps.version.outputs.tag }}"
+          APK_OUTPUT_DIR="android/app/build/outputs/apk/release"
+          APK_RELEASE_PATH="${APK_OUTPUT_DIR}/${{ steps.version.outputs.apk_file_name }}"
+          VERSION_JSON_PATH="${APK_OUTPUT_DIR}/version.json"
+
+          if gh release view "$REL_TAG" >/dev/null 2>&1; then
+            gh release upload "$REL_TAG" "$APK_RELEASE_PATH" "$VERSION_JSON_PATH" --clobber
+          else
+            gh release create "$REL_TAG" "$APK_RELEASE_PATH" "$VERSION_JSON_PATH" \
+              --title "$REL_TAG" \
+              --generate-notes
+          fi
+
+      - name: Write release summary
+        shell: bash
+        run: |
+          {
+            echo "## Mobile Build & Release Selesai"
+            echo ""
+            echo "- **Tag**: \`${{ steps.version.outputs.tag }}\`"
+            echo "- **Version Name**: \`${{ steps.version.outputs.version }}\`"
+            echo "- **Version Code**: \`${{ steps.version.outputs.version_code }}\`"
+            echo "- **APK File**: \`${{ steps.version.outputs.apk_file_name }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

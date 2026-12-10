@@ -6,29 +6,57 @@ import {
   ScrollView,
   StatusBar,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ProfileStackParamList } from '../../../types';
-import { Globe } from 'lucide-react-native';
+import { Globe, RefreshCw } from 'lucide-react-native';
+import { APP_VERSION } from '../../../config/appVersion';
+import { useAppUpdate } from '../../../hooks/useAppUpdate';
+import AppUpdateModal from '../../../components/AppUpdateModal';
 
 type Props = {
   navigation: NativeStackNavigationProp<ProfileStackParamList, 'Settings'>;
 };
 
-const settingsItems = [
-  {
-    id: 'changeIp',
-    label: 'Change IP Address',
-    description: 'Atur Base URL / IP address server API',
-    icon: <Globe size={20} color="#111827" />,
-  },
-];
-
 const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
+  const {
+    isChecking,
+    isDownloading,
+    downloadProgress,
+    updateInfo,
+    showUpdateModal,
+    checkUpdate,
+    closeUpdateModal,
+    startUpdate,
+  } = useAppUpdate();
+
+  const settingsItems = [
+    {
+      id: 'changeIp',
+      label: 'Change IP Address',
+      description: 'Atur Base URL / IP address server API',
+      icon: <Globe size={20} color="#111827" />,
+      loading: false,
+    },
+    {
+      id: 'checkUpdate',
+      label: 'Cek Pembaruan Aplikasi',
+      description: isChecking
+        ? 'Memeriksa pembaruan...'
+        : `Versi saat ini: v${APP_VERSION}`,
+      icon: <RefreshCw size={20} color="#111827" />,
+      loading: isChecking,
+    },
+  ];
+
   const handleItemPress = (id: string) => {
     switch (id) {
       case 'changeIp':
         navigation.navigate('ChangeIPAddress');
+        break;
+      case 'checkUpdate':
+        checkUpdate();
         break;
     }
   };
@@ -50,6 +78,7 @@ const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
                 index === settingsItems.length - 1 && styles.menuItemLast,
               ]}
               activeOpacity={0.7}
+              disabled={item.loading}
               onPress={() => handleItemPress(item.id)}
             >
               <View style={styles.menuIcon}>{item.icon}</View>
@@ -59,11 +88,24 @@ const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
                   <Text style={styles.menuDesc}>{item.description}</Text>
                 ) : null}
               </View>
-              <Text style={styles.menuArrow}>›</Text>
+              {item.loading ? (
+                <ActivityIndicator size="small" color="#1A73E8" />
+              ) : (
+                <Text style={styles.menuArrow}>›</Text>
+              )}
             </TouchableOpacity>
           ))}
         </View>
       </ScrollView>
+
+      <AppUpdateModal
+        visible={showUpdateModal}
+        updateInfo={updateInfo}
+        isDownloading={isDownloading}
+        downloadProgress={downloadProgress}
+        onClose={closeUpdateModal}
+        onStartUpdate={startUpdate}
+      />
     </View>
   );
 };

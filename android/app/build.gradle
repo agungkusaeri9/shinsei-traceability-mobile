@@ -73,9 +73,12 @@ def enableProguardInReleaseBuilds = false
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
-    externalNativeBuild {
-        cmake {
-            buildStagingDirectory file("C:/tmp/cxx")
+    // Keep C:/tmp/cxx on Windows to avoid MAX_PATH limits, while letting Linux CI use default .cxx
+    if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win")) {
+        externalNativeBuild {
+            cmake {
+                buildStagingDirectory file("C:/tmp/cxx")
+            }
         }
     }
     ndkVersion rootProject.ext.ndkVersion
@@ -87,8 +90,8 @@ android {
         applicationId "com.shinseitraceabilitysystemmobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 8
-        versionName "1.4.3"
+        versionCode 9
+        versionName "1.4.4"
     }
     signingConfigs {
         debug {
