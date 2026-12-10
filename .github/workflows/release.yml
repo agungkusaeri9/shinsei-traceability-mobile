@@ -114,6 +114,20 @@ jobs:
             exit "$SDK_EXIT"
           fi
 
+          echo "ANDROID_SDK_DIR=${SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Cache Android SDK, NDK, and CMake build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_DIR }}/platforms/android-36
+            ${{ env.ANDROID_SDK_DIR }}/build-tools/36.0.0
+            ${{ env.ANDROID_SDK_DIR }}/ndk/27.1.12297006
+            android/app/.cxx
+          key: ${{ runner.os }}-android-arm64-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-android-arm64-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -123,7 +137,12 @@ jobs:
           set -euo pipefail
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease \
+            --no-daemon \
+            --parallel \
+            --build-cache \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
 
       - name: Prepare APK and version metadata
         shell: bash
