@@ -5,7 +5,9 @@ import {
   createMaker,
   createSupplier,
   fetchMakers,
+  fetchOrderLots,
   fetchOrdersByOrderNumbers,
+  fetchOrdersByLotNumbers,
   fetchStkData,
   fetchSuppliers,
   getExpiredDateTwoWeeks,
@@ -198,9 +200,9 @@ describe('warehouseService', () => {
       };
       mockGet.mockResolvedValueOnce({ data: apiResponse });
 
-      await expect(
-        fetchStkData(' STK-001 ; PDDM-001 ; 100 '),
-      ).resolves.toEqual(apiResponse);
+      await expect(fetchStkData(' STK-001 ; PDDM-001 ; 100 ')).resolves.toEqual(
+        apiResponse,
+      );
       expect(mockGet).toHaveBeenCalledWith(`${API_ENDPOINTS.STKS}/STK-001`);
     });
   });
@@ -230,6 +232,59 @@ describe('warehouseService', () => {
   });
 
   describe('multi-order stock out', () => {
+    it('requests paginated order lots with remote search', async () => {
+      const orderLots = [
+        {
+          id: 54,
+          lotNumber: '122026033',
+          products: [
+            {
+              id: 335,
+              name: 'DENSO-4600-A-L6',
+              code: 'PRO0000375',
+              description: 'Imported from extracted_summary.txt',
+              customerId: 5,
+              customerName: 'PT. DENSO MFG INDONESIA',
+              quantity: 4000,
+            },
+          ],
+          created_at: '2026-12-10T15:00:29.331967',
+        },
+      ];
+      const pagination = { page: 1, limit: 10, hasNextPage: true };
+      mockGet.mockResolvedValueOnce({
+        data: { status: true, message: 'Success', data: orderLots, pagination },
+      });
+
+      await expect(
+        fetchOrderLots({ search: '122', page: 1, limit: 10 }),
+      ).resolves.toEqual({ orderLots, pagination });
+      expect(mockGet).toHaveBeenCalledWith('/OrderLots', {
+        params: { search: '122', page: 1, limit: 10 },
+      });
+    });
+
+    it('requests combined requirements with repeated, encoded lot numbers', async () => {
+      const requirements = {
+        orders: [
+          { orderNumber: 'ord-1', lotNumber: 'lot-1' },
+          { orderNumber: 'ord-2', lotNumber: 'lot1.1 & 2' },
+        ],
+        availableParts: [],
+        missingParts: [],
+      };
+      mockGet.mockResolvedValueOnce({
+        data: { status: true, message: 'Success', data: requirements },
+      });
+
+      await expect(
+        fetchOrdersByLotNumbers(['lot-1', 'lot1.1 & 2']),
+      ).resolves.toEqual(requirements);
+      expect(mockGet).toHaveBeenCalledWith(
+        '/Orders/ByLotNumbers?lotNumbers=lot-1&lotNumbers=lot1.1%20%26%202',
+      );
+    });
+
     it('requests combined requirements with repeated, encoded order numbers', async () => {
       const requirements = {
         orders: [
@@ -274,9 +329,9 @@ describe('warehouseService', () => {
         data: { status: false, message: 'Part batch unavailable' },
       });
 
-      await expect(submitMaterialFeedingByOrderNumbers(payload)).rejects.toThrow(
-        'Part batch unavailable',
-      );
+      await expect(
+        submitMaterialFeedingByOrderNumbers(payload),
+      ).rejects.toThrow('Part batch unavailable');
       expect(mockPost).toHaveBeenCalledWith(
         '/MaterialFeedings/ByOrderNumbers',
         payload,

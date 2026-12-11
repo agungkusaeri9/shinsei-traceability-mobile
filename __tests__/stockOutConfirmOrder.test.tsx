@@ -61,7 +61,7 @@ it('keeps the summaries visible and expands order and missing part details indep
       .findAllByType(Text)
       .some(node => node.props.children === text);
 
-  expect(hasText('2 order dipilih')).toBe(true);
+  expect(hasText('LOT-1')).toBe(true);
   expect(hasText('1 part · kurang 3 STK')).toBe(true);
   expect(hasText('ORD-2')).toBe(false);
   expect(hasText('PART-2')).toBe(false);
@@ -69,6 +69,7 @@ it('keeps the summaries visible and expands order and missing part details indep
   await act(async () => section(0).props.onPress());
   expect(section(0).props.accessibilityState.expanded).toBe(true);
   expect(hasText('ORD-2')).toBe(true);
+  expect(hasText('Order Number')).toBe(true);
   expect(hasText('Lot Quantity')).toBe(true);
   expect(hasText('100')).toBe(true);
   expect(hasText('PART-2')).toBe(false);

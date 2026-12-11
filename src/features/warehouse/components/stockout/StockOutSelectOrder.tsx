@@ -16,44 +16,39 @@ import Button from '../../../../components/Button';
 import InfoBanner from '../InfoBanner';
 import InlineDropdown from '../InlineDropdown';
 import type { DropdownOption } from '../InlineDropdown';
-import type { StockOutOrderStatus } from '../../types';
 
 type Props = {
   refreshing: boolean;
   onRefresh: () => void;
-  loadingOrders: boolean;
-  loadingMoreOrders: boolean;
-  hasMoreOrders: boolean;
-  loadMoreOrdersFailed: boolean;
-  orderSearch: string;
-  onOrderSearchChange: (value: string) => void;
-  onLoadMoreOrders: () => void;
-  orderStatuses: StockOutOrderStatus[];
-  onToggleOrderStatus: (status: StockOutOrderStatus) => void;
-  orderOptions: DropdownOption[];
-  selectedOrderNumbers: string[];
-  onSelectOrders: (orderNumbers: string[]) => void;
+  loadingOrderLots: boolean;
+  loadingMoreOrderLots: boolean;
+  hasMoreOrderLots: boolean;
+  loadMoreOrderLotsFailed: boolean;
+  orderLotSearch: string;
+  onOrderLotSearchChange: (value: string) => void;
+  onLoadMoreOrderLots: () => void;
+  orderLotOptions: DropdownOption[];
+  selectedLotNumbers: string[];
+  onSelectOrderLots: (lotNumbers: string[]) => void;
   onSearch: () => void;
   loadingOrderDetail: boolean;
   onCancel: () => void;
 };
 
-/** Stock Out step 1: pick a Work Order and search its detail. */
+/** Stock Out step 1: pick one or more lot numbers and search their detail. */
 const StockOutSelectOrder: React.FC<Props> = ({
   refreshing,
   onRefresh,
-  loadingOrders,
-  loadingMoreOrders,
-  hasMoreOrders,
-  loadMoreOrdersFailed,
-  orderSearch,
-  onOrderSearchChange,
-  onLoadMoreOrders,
-  orderStatuses,
-  onToggleOrderStatus,
-  orderOptions,
-  selectedOrderNumbers,
-  onSelectOrders,
+  loadingOrderLots,
+  loadingMoreOrderLots,
+  hasMoreOrderLots,
+  loadMoreOrderLotsFailed,
+  orderLotSearch,
+  onOrderLotSearchChange,
+  onLoadMoreOrderLots,
+  orderLotOptions,
+  selectedLotNumbers,
+  onSelectOrderLots,
   onSearch,
   loadingOrderDetail,
   onCancel,
@@ -96,7 +91,10 @@ const StockOutSelectOrder: React.FC<Props> = ({
     enabled: !dropdownOpen,
   });
   const canLoadMore =
-    hasMoreOrders && !loadingOrders && !loadingOrderDetail && !loadingMoreOrders;
+    hasMoreOrderLots &&
+    !loadingOrderLots &&
+    !loadingOrderDetail &&
+    !loadingMoreOrderLots;
 
   return (
     <View style={styles.container}>
@@ -109,93 +107,54 @@ const StockOutSelectOrder: React.FC<Props> = ({
       >
         <InfoBanner
           icon={<Factory color={colors.orange} size={16} />}
-          text="Pilih Order untuk memulai proses stock out"
+          text="Pilih Lot Number untuk memulai proses stock out"
           bgColor={`${colors.orange}12`}
           compact
         />
-        <View
-          style={[styles.filterSection, searchAboveKeyboard && styles.hidden]}
-        >
-          <Text style={styles.filterLabel}>Status</Text>
-          <View style={styles.filterRow}>
-            {(
-              [
-                { value: 'created', label: 'Created' },
-                { value: 'partial', label: 'Partial' },
-              ] as const
-            ).map(option => {
-              const isSelected = orderStatuses.includes(option.value);
-              return (
-                <TouchableOpacity
-                  key={option.value}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.filterChip,
-                    isSelected && styles.filterChipSelected,
-                  ]}
-                  onPress={() => onToggleOrderStatus(option.value)}
-                  disabled={loadingOrderDetail}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={`Tampilkan Order ${option.label}`}
-                  accessibilityState={{
-                    checked: isSelected,
-                    disabled: loadingOrderDetail,
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      isSelected && styles.filterChipTextSelected,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
 
         <InlineDropdown
-          options={loadingOrders ? [] : orderOptions}
-          selectedValues={selectedOrderNumbers}
-          onSelectMany={onSelectOrders}
+          options={loadingOrderLots ? [] : orderLotOptions}
+          selectedValues={selectedLotNumbers}
+          onSelectMany={onSelectOrderLots}
+          selectedCountLabel="Lot Number"
           onToggle={handleDropdownToggle}
           onSearchFocus={() => setHideActions(true)}
-          onSearchChange={onOrderSearchChange}
+          onSearchChange={onOrderLotSearchChange}
           remoteSearch
-          listKey={JSON.stringify([orderStatuses, orderSearch])}
+          listKey={orderLotSearch}
           onEndReached={
-            canLoadMore && !loadMoreOrdersFailed ? onLoadMoreOrders : undefined
+            canLoadMore && !loadMoreOrderLotsFailed
+              ? onLoadMoreOrderLots
+              : undefined
           }
           listFooter={
-            loadingMoreOrders ? (
+            loadingMoreOrderLots ? (
               <ActivityIndicator
                 style={styles.listFooter}
                 color={colors.orange}
-                accessibilityLabel="Memuat order berikutnya"
+                accessibilityLabel="Memuat lot berikutnya"
               />
             ) : canLoadMore ? (
               <TouchableOpacity
                 accessibilityRole="button"
-                onPress={onLoadMoreOrders}
+                onPress={onLoadMoreOrderLots}
                 style={styles.listFooter}
               >
                 <Text style={styles.listFooterText}>
-                  {loadMoreOrdersFailed ? 'Coba lagi' : 'Muat order berikutnya'}
+                  {loadMoreOrderLotsFailed
+                    ? 'Coba lagi'
+                    : 'Muat lot berikutnya'}
                 </Text>
               </TouchableOpacity>
             ) : null
           }
           hideTriggerWhileOpen={searchAboveKeyboard}
-          placeholder={loadingOrders ? 'Memuat order...' : 'Pilih Order...'}
-          searchPlaceholder="Cari order atau customer"
+          placeholder={
+            loadingOrderLots ? 'Memuat lot...' : 'Pilih Lot Number...'
+          }
+          searchPlaceholder="Cari lot number"
           emptyMessage={
-            orderStatuses.length === 0
-              ? 'Aktifkan status untuk melihat order.'
-              : loadingOrders
-              ? 'Memuat order...'
-              : 'Order tidak ditemukan.'
+            loadingOrderLots ? 'Memuat lot...' : 'Lot Number tidak ditemukan.'
           }
           refreshControl={dropdownOpen ? refreshControl : undefined}
           disabled={loadingOrderDetail}
@@ -218,8 +177,8 @@ const StockOutSelectOrder: React.FC<Props> = ({
             onPress={onSearch}
             isLoading={loadingOrderDetail}
             disabled={
-              selectedOrderNumbers.length === 0 ||
-              loadingOrders ||
+              selectedLotNumbers.length === 0 ||
+              loadingOrderLots ||
               loadingOrderDetail
             }
             style={styles.halfBtn}
@@ -235,34 +194,6 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   expandedContent: { flex: 1, paddingBottom: 2 },
   hidden: { display: 'none' },
-  filterSection: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  filterLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: `${colors.textMuted}50`,
-    backgroundColor: colors.surface,
-  },
-  filterChipSelected: {
-    borderColor: colors.orange,
-    backgroundColor: `${colors.orange}18`,
-  },
-  filterChipText: { fontSize: 13, color: colors.textSecondary },
-  filterChipTextSelected: { color: colors.headerWarehouse, fontWeight: '700' },
   listFooter: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   listFooterText: { color: colors.textSecondary, fontSize: 13 },
   buttonRow: { flexDirection: 'row', gap: 8, paddingVertical: 6 },

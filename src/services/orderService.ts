@@ -4,8 +4,10 @@ import type { ApiResponse, Pagination } from '../types';
 import type {
   CombinedOrderRequirements,
   FetchOrdersParams,
+  FetchOrderLotsParams,
   Order,
   OrderSummary,
+  StockOutOrderLot,
 } from '../features/warehouse/types';
 
 /**
@@ -63,6 +65,37 @@ export const fetchOrdersByOrderNumbers = async (
   >(`${API_ENDPOINTS.ORDERS_BY_ORDER_NUMBERS}?${query}`);
   if (response.status === false) {
     throw new Error(response.message || 'Gagal memuat detail Order');
+  }
+  return response.data;
+};
+
+export const fetchOrderLots = async (
+  params?: FetchOrderLotsParams,
+): Promise<{ orderLots: StockOutOrderLot[]; pagination?: Pagination }> => {
+  const response = await httpClient.get<ApiResponse<StockOutOrderLot[]>>(
+    API_ENDPOINTS.ORDER_LOTS_LIST,
+    { params },
+  );
+  if (response.data.status === false) {
+    throw new Error(response.data.message || 'Gagal memuat data Lot Number');
+  }
+  return {
+    orderLots: response.data.data,
+    pagination: response.data.pagination,
+  };
+};
+
+export const fetchOrdersByLotNumbers = async (
+  lotNumbers: string[],
+): Promise<CombinedOrderRequirements> => {
+  const query = lotNumbers
+    .map(lotNumber => `lotNumbers=${encodeURIComponent(lotNumber)}`)
+    .join('&');
+  const { data: response } = await httpClient.get<
+    ApiResponse<CombinedOrderRequirements>
+  >(`${API_ENDPOINTS.ORDERS_BY_LOT_NUMBERS}?${query}`);
+  if (response.status === false) {
+    throw new Error(response.message || 'Gagal memuat detail Lot Number');
   }
   return response.data;
 };

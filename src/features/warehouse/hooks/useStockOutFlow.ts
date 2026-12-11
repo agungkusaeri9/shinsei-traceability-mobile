@@ -9,22 +9,25 @@ import {
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { extractStkNumber } from '../../../utils/barcode';
 import {
-  fetchOrders,
-  fetchOrdersByOrderNumbers,
+  fetchOrderLots,
+  fetchOrdersByLotNumbers,
   fetchStkData,
   submitMaterialFeedingByOrderNumbers,
 } from '../services/warehouseService';
 import type {
   CombinedOrderRequirements,
-  OrderSummary,
   MissingPart,
-  StockOutOrderStatus,
+  StockOutOrderLot,
 } from '../types';
 
-const ORDER_PAGE_SIZE = 10;
-const ORDER_SEARCH_DELAY_MS = 300;
+const ORDER_LOT_PAGE_SIZE = 10;
+const ORDER_LOT_SEARCH_DELAY_MS = 300;
 
-export type StockOutStep = 'select_wo' | 'confirm_wo' | 'scanning' | 'finished';
+export type StockOutStep =
+  | 'select_lot'
+  | 'confirm_lot'
+  | 'scanning'
+  | 'finished';
 
 type UseStockOutFlowOptions = {
   /** Called when the header back button is pressed on the first step. */
@@ -32,22 +35,17 @@ type UseStockOutFlowOptions = {
 };
 
 /**
- * Flow logic for StockOutScreen (select WO -> confirm -> scan STK -> finished).
+ * Flow logic for StockOutScreen (select lot -> confirm -> scan STK -> finished).
  */
 export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
-  const [step, setStep] = useState<StockOutStep>('select_wo');
-  const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [orderStatuses, setOrderStatuses] = useState<StockOutOrderStatus[]>([
-    'created',
-  ]);
-  const [loadingOrders, setLoadingOrders] = useState(false);
-  const [orderSearch, setOrderSearch] = useState('');
-  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
-  const [hasMoreOrders, setHasMoreOrders] = useState(false);
-  const [loadMoreOrdersFailed, setLoadMoreOrdersFailed] = useState(false);
-  const [selectedOrderNumbers, setSelectedOrderNumbers] = useState<string[]>(
-    [],
-  );
+  const [step, setStep] = useState<StockOutStep>('select_lot');
+  const [orderLots, setOrderLots] = useState<StockOutOrderLot[]>([]);
+  const [loadingOrderLots, setLoadingOrderLots] = useState(false);
+  const [orderLotSearch, setOrderLotSearch] = useState('');
+  const [loadingMoreOrderLots, setLoadingMoreOrderLots] = useState(false);
+  const [hasMoreOrderLots, setHasMoreOrderLots] = useState(false);
+  const [loadMoreOrderLotsFailed, setLoadMoreOrderLotsFailed] = useState(false);
+  const [selectedLotNumbers, setSelectedLotNumbers] = useState<string[]>([]);
   const [requirements, setRequirements] =
     useState<CombinedOrderRequirements | null>(null);
   const [loadingOrderDetail, setLoadingOrderDetail] = useState(false);
@@ -63,166 +61,146 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
   });
   const submittingRef = useRef(false);
   const fetchingRef = useRef(false);
-  const orderRequestIdRef = useRef(0);
-  const loadingMoreOrdersRef = useRef(false);
-  const nextOrderPagesRef = useRef(new Map<StockOutOrderStatus, number>());
+  const orderLotRequestIdRef = useRef(0);
+  const loadingMoreOrderLotsRef = useRef(false);
+  const nextOrderLotPageRef = useRef<number | null>(null);
 
-  const loadOrders = useCallback(
+  const loadOrderLots = useCallback(
     async (append: boolean) => {
-      const pages = append
-        ? Array.from(nextOrderPagesRef.current)
-        : orderStatuses.map(status => [status, 1] as const);
-      if (append && (loadingMoreOrdersRef.current || pages.length === 0)) {
+      const page = append ? nextOrderLotPageRef.current : 1;
+      if (page === null || (append && loadingMoreOrderLotsRef.current)) {
         return;
       }
 
-      const requestId = ++orderRequestIdRef.current;
-      setLoadMoreOrdersFailed(false);
+      const requestId = ++orderLotRequestIdRef.current;
+      setLoadMoreOrderLotsFailed(false);
       if (append) {
-        loadingMoreOrdersRef.current = true;
-        setLoadingMoreOrders(true);
+        loadingMoreOrderLotsRef.current = true;
+        setLoadingMoreOrderLots(true);
       } else {
-        nextOrderPagesRef.current.clear();
-        loadingMoreOrdersRef.current = false;
-        setHasMoreOrders(false);
-        setLoadingMoreOrders(false);
-        setLoadingOrders(true);
+        nextOrderLotPageRef.current = null;
+        loadingMoreOrderLotsRef.current = false;
+        setHasMoreOrderLots(false);
+        setLoadingMoreOrderLots(false);
+        setLoadingOrderLots(true);
       }
 
       try {
-        const responses = await Promise.all(
-          pages.map(async ([status, page]) => ({
-            status,
-            page,
-            ...(await fetchOrders({
-              status,
-              page,
-              limit: ORDER_PAGE_SIZE,
-              search: orderSearch || undefined,
-            })),
-          })),
-        );
-        if (requestId !== orderRequestIdRef.current) return;
+        const response = await fetchOrderLots({
+          page,
+          limit: ORDER_LOT_PAGE_SIZE,
+          search: orderLotSearch || undefined,
+        });
+        if (requestId !== orderLotRequestIdRef.current) return;
 
-        const nextPages = new Map<StockOutOrderStatus, number>();
-        for (const { status, page, pagination } of responses) {
-          if (pagination?.hasNextPage) {
-            nextPages.set(status, page + 1);
-          }
-        }
-        nextOrderPagesRef.current = nextPages;
-        setHasMoreOrders(nextPages.size > 0);
-        setOrders(current => {
+        nextOrderLotPageRef.current = response.pagination?.hasNextPage
+          ? page + 1
+          : null;
+        setHasMoreOrderLots(nextOrderLotPageRef.current !== null);
+        setOrderLots(current => {
           const combined = new Map(
-            (append ? current : []).map(order => [order.id, order]),
+            (append ? current : []).map(orderLot => [orderLot.id, orderLot]),
           );
-          for (const response of responses) {
-            for (const order of response.orders) {
-              combined.set(order.id, order);
-            }
+          for (const orderLot of response.orderLots) {
+            combined.set(orderLot.id, orderLot);
           }
           return Array.from(combined.values());
         });
       } catch (error) {
-        if (requestId !== orderRequestIdRef.current) return;
-        setLoadMoreOrdersFailed(append);
-        showError(getErrorMessage(error, 'Gagal memuat data Order'));
+        if (requestId !== orderLotRequestIdRef.current) return;
+        setLoadMoreOrderLotsFailed(append);
+        showError(getErrorMessage(error, 'Gagal memuat data Lot Number'));
       } finally {
-        if (requestId === orderRequestIdRef.current) {
-          loadingMoreOrdersRef.current = false;
-          setLoadingMoreOrders(false);
-          setLoadingOrders(false);
+        if (requestId === orderLotRequestIdRef.current) {
+          loadingMoreOrderLotsRef.current = false;
+          setLoadingMoreOrderLots(false);
+          setLoadingOrderLots(false);
         }
       }
     },
-    [orderSearch, orderStatuses],
+    [orderLotSearch],
   );
 
   useFocusEffect(
     useCallback(() => {
-      if (step !== 'select_wo') return;
+      if (step !== 'select_lot') return;
 
-      setOrders([]);
-      setHasMoreOrders(false);
-      setLoadMoreOrdersFailed(false);
-      setLoadingMoreOrders(false);
-      setLoadingOrders(true);
+      setOrderLots([]);
+      setHasMoreOrderLots(false);
+      setLoadMoreOrderLotsFailed(false);
+      setLoadingMoreOrderLots(false);
+      setLoadingOrderLots(true);
       let searchTimer: ReturnType<typeof setTimeout> | undefined;
-      if (orderSearch) {
-        searchTimer = setTimeout(() => loadOrders(false), ORDER_SEARCH_DELAY_MS);
+      if (orderLotSearch) {
+        searchTimer = setTimeout(
+          () => loadOrderLots(false),
+          ORDER_LOT_SEARCH_DELAY_MS,
+        );
       } else {
-        loadOrders(false);
+        loadOrderLots(false);
       }
 
       return () => {
         clearTimeout(searchTimer);
-        orderRequestIdRef.current += 1;
-        nextOrderPagesRef.current.clear();
-        loadingMoreOrdersRef.current = false;
+        orderLotRequestIdRef.current += 1;
+        nextOrderLotPageRef.current = null;
+        loadingMoreOrderLotsRef.current = false;
       };
-    }, [loadOrders, orderSearch, step]),
+    }, [loadOrderLots, orderLotSearch, step]),
   );
 
-  const handleOrderSearchChange = (value: string) => {
-    setOrderSearch(value.trim());
+  const handleOrderLotSearchChange = (value: string) => {
+    setOrderLotSearch(value.trim());
   };
 
-  const handleLoadMoreOrders = () => {
-    if (!loadingOrders) loadOrders(true);
+  const handleLoadMoreOrderLots = () => {
+    if (!loadingOrderLots) loadOrderLots(true);
   };
 
   const onRefresh = useCallback(async () => {
-    if (loadingOrders) return;
+    if (loadingOrderLots) return;
     setRefreshing(true);
-    await loadOrders(false);
+    await loadOrderLots(false);
     setRefreshing(false);
-  }, [loadOrders, loadingOrders]);
+  }, [loadOrderLots, loadingOrderLots]);
 
-  const handleToggleOrderStatus = (status: StockOutOrderStatus) => {
-    setOrderStatuses(current =>
-      current.includes(status)
-        ? current.filter(item => item !== status)
-        : [...current, status],
-    );
-  };
-
-  // Build dropdown options from orders
-  const orderDropdownOptions = orders.map(o => ({
-    id: o.orderNumber,
-    label: `${o.orderNumber} - ${o.customerName ?? 'N/A'}`,
+  const orderLotDropdownOptions = orderLots.map(orderLot => ({
+    id: orderLot.lotNumber,
+    label: `${orderLot.lotNumber} - ${
+      orderLot.products[0]?.customerName ?? 'N/A'
+    }`,
   }));
 
-  const handleSelectOrders = (orderNumbers: string[]) => {
-    if (!fetchingRef.current) setSelectedOrderNumbers(orderNumbers);
+  const handleSelectOrderLots = (lotNumbers: string[]) => {
+    if (!fetchingRef.current) setSelectedLotNumbers(lotNumbers);
   };
 
-  const handleFetchOrder = async () => {
+  const handleFetchOrderLots = async () => {
     if (fetchingRef.current) return;
-    if (selectedOrderNumbers.length === 0) {
-      showError('Pilih Order terlebih dahulu');
+    if (selectedLotNumbers.length === 0) {
+      showError('Pilih Lot Number terlebih dahulu');
       return;
     }
 
     fetchingRef.current = true;
     setLoadingOrderDetail(true);
     try {
-      const detail = await fetchOrdersByOrderNumbers(selectedOrderNumbers);
-      const returnedOrders = new Set(
-        detail.orders.map(order => order.orderNumber.toLowerCase()),
+      const detail = await fetchOrdersByLotNumbers(selectedLotNumbers);
+      const returnedLotNumbers = new Set(
+        detail.orders.map(order => order.lotNumber.toLowerCase()),
       );
       if (
-        detail.orders.length !== selectedOrderNumbers.length ||
-        selectedOrderNumbers.some(
-          number => !returnedOrders.has(number.toLowerCase()),
+        selectedLotNumbers.some(
+          lotNumber => !returnedLotNumbers.has(lotNumber.toLowerCase()),
         )
       ) {
-        throw new Error('Detail untuk sebagian Order tidak ditemukan');
+        throw new Error('Detail untuk sebagian Lot Number tidak ditemukan');
       }
       setRequirements(detail);
-      setOrderSearch('');
-      setStep('confirm_wo');
+      setOrderLotSearch('');
+      setStep('confirm_lot');
     } catch (error) {
-      showError(getErrorMessage(error, 'Gagal memuat detail Order'));
+      showError(getErrorMessage(error, 'Gagal memuat detail Lot Number'));
     } finally {
       fetchingRef.current = false;
       setLoadingOrderDetail(false);
@@ -350,7 +328,7 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
         ),
       });
       showSuccess(
-        `Stock Out untuk ${requirements.orders.length} Order berhasil diproses`,
+        `Stock Out untuk ${selectedLotNumbers.length} Lot Number berhasil diproses`,
         'Stock Out Berhasil',
       );
       setStep('finished');
@@ -364,8 +342,8 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
 
   const handleReset = () => {
     if (submittingRef.current) return;
-    setStep('select_wo');
-    setSelectedOrderNumbers([]);
+    setStep('select_lot');
+    setSelectedLotNumbers([]);
     setRequirements(null);
     scanSessionRef.current = { pending: new Set(), batches: new Map() };
     setPendingCount(0);
@@ -374,14 +352,14 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
 
   const handleBackToSelection = () => {
     setRequirements(null);
-    setStep('select_wo');
+    setStep('select_lot');
   };
 
   const handleBackHeader = () => {
     if (fetchingRef.current || submittingRef.current) return;
-    if (step === 'select_wo') {
+    if (step === 'select_lot') {
       onExit();
-    } else if (step === 'confirm_wo') {
+    } else if (step === 'confirm_lot') {
       handleBackToSelection();
     } else {
       handleReset();
@@ -389,9 +367,9 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
   };
 
   const headerSubtitle =
-    step === 'select_wo'
-      ? 'Pilih Order'
-      : step === 'confirm_wo'
+    step === 'select_lot'
+      ? 'Pilih Lot Number'
+      : step === 'confirm_lot'
       ? 'Konfirmasi Data'
       : step === 'scanning'
       ? 'Scan STK Number'
@@ -399,13 +377,12 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
 
   return {
     step,
-    loadingOrders,
-    loadingMoreOrders,
-    hasMoreOrders,
-    loadMoreOrdersFailed,
-    orderSearch,
-    orderStatuses,
-    selectedOrderNumbers,
+    loadingOrderLots,
+    loadingMoreOrderLots,
+    hasMoreOrderLots,
+    loadMoreOrderLotsFailed,
+    orderLotSearch,
+    selectedLotNumbers,
     requirements,
     loadingOrderDetail,
     scannedStkNumbers,
@@ -414,14 +391,13 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
     refreshing,
     availableCount,
     missingParts,
-    orderDropdownOptions,
+    orderLotDropdownOptions,
     headerSubtitle,
     onRefresh,
-    handleOrderSearchChange,
-    handleLoadMoreOrders,
-    handleToggleOrderStatus,
-    handleSelectOrders,
-    handleFetchOrder,
+    handleOrderLotSearchChange,
+    handleLoadMoreOrderLots,
+    handleSelectOrderLots,
+    handleFetchOrderLots,
     handleStartScan,
     handleScanStk,
     handleSubmit,

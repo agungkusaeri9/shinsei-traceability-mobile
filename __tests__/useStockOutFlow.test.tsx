@@ -21,7 +21,7 @@ jest.mock('../src/services/toastService', () => ({
 
 const mockGet = jest.mocked(httpClient.get);
 
-it('appends the next page for each active status and resets pagination for API search', async () => {
+it('appends order lots and resets pagination for remote API search', async () => {
   jest.useFakeTimers();
   jest.mocked(useFocusEffect).mockImplementation(effect => {
     React.useEffect(effect, [effect]);
@@ -30,17 +30,29 @@ it('appends the next page for each active status and resets pagination for API s
   const page = (ids: number[], hasNextPage: boolean) => ({
     data: {
       status: true,
-      data: ids.map(id => ({ id, orderNumber: `WO-${id}` })),
+      data: ids.map(id => ({
+        id,
+        lotNumber: `LOT-${id}`,
+        products: [
+          {
+            id,
+            name: `Product ${id}`,
+            code: `PRO-${id}`,
+            description: '',
+            customerId: id,
+            customerName: `Customer ${id}`,
+            quantity: 100,
+          },
+        ],
+        created_at: '2026-12-10T15:00:29.331967',
+      })),
       pagination: { hasNextPage },
     },
   });
   mockGet
     .mockResolvedValueOnce(page([1], true))
-    .mockResolvedValueOnce(page([1], true))
     .mockResolvedValueOnce(page([2], false))
-    .mockResolvedValueOnce(page([1, 3], false))
     .mockResolvedValueOnce(page([20], true))
-    .mockResolvedValueOnce(page([], false))
     .mockRejectedValueOnce(new Error('Koneksi terputus'))
     .mockResolvedValueOnce(page([21], false));
 
@@ -49,47 +61,46 @@ it('appends the next page for each active status and resets pagination for API s
     flow = useStockOutFlow({ onExit: jest.fn() });
     return null;
   }
-  const orderIds = () => flow.orderDropdownOptions.map(option => option.id);
+  const lotIds = () => flow.orderLotDropdownOptions.map(option => option.id);
   let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
 
   try {
     await act(async () => {
       renderer = ReactTestRenderer.create(<TestFlow />);
     });
-    await act(async () => flow.handleToggleOrderStatus('partial'));
-    expect(orderIds()).toEqual(['WO-1', 'WO-2']);
-    await act(async () => flow.handleSelectOrders(['WO-1']));
+    expect(lotIds()).toEqual(['LOT-1']);
+    await act(async () => flow.handleSelectOrderLots(['LOT-1']));
 
     await act(async () => {
-      flow.handleLoadMoreOrders();
-      flow.handleLoadMoreOrders();
+      flow.handleLoadMoreOrderLots();
+      flow.handleLoadMoreOrderLots();
     });
-    expect(mockGet).toHaveBeenCalledTimes(4);
-    expect(mockGet).toHaveBeenLastCalledWith('/Orders', {
-      params: { status: 'created', page: 2, limit: 10, search: undefined },
+    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(mockGet).toHaveBeenLastCalledWith('/OrderLots', {
+      params: { page: 2, limit: 10, search: undefined },
     });
-    expect(orderIds()).toEqual(['WO-1', 'WO-2', 'WO-3']);
-    expect(flow.hasMoreOrders).toBe(false);
+    expect(lotIds()).toEqual(['LOT-1', 'LOT-2']);
+    expect(flow.hasMoreOrderLots).toBe(false);
 
-    await act(async () => flow.handleOrderSearchChange(' customer '));
-    expect(mockGet).toHaveBeenCalledTimes(4);
+    await act(async () => flow.handleOrderLotSearchChange(' lot '));
+    expect(mockGet).toHaveBeenCalledTimes(2);
     await act(async () => {
       jest.advanceTimersByTime(300);
     });
-    expect(mockGet).toHaveBeenNthCalledWith(5, '/Orders', {
-      params: { status: 'created', page: 1, limit: 10, search: 'customer' },
+    expect(mockGet).toHaveBeenNthCalledWith(3, '/OrderLots', {
+      params: { page: 1, limit: 10, search: 'lot' },
     });
-    expect(orderIds()).toEqual(['WO-20']);
-    await act(async () => flow.handleLoadMoreOrders());
-    expect(orderIds()).toEqual(['WO-20']);
-    expect(flow.loadMoreOrdersFailed).toBe(true);
-    await act(async () => flow.handleLoadMoreOrders());
-    expect(mockGet).toHaveBeenLastCalledWith('/Orders', {
-      params: { status: 'created', page: 2, limit: 10, search: 'customer' },
+    expect(lotIds()).toEqual(['LOT-20']);
+    await act(async () => flow.handleLoadMoreOrderLots());
+    expect(lotIds()).toEqual(['LOT-20']);
+    expect(flow.loadMoreOrderLotsFailed).toBe(true);
+    await act(async () => flow.handleLoadMoreOrderLots());
+    expect(mockGet).toHaveBeenLastCalledWith('/OrderLots', {
+      params: { page: 2, limit: 10, search: 'lot' },
     });
-    expect(orderIds()).toEqual(['WO-20', 'WO-21']);
-    expect(flow.loadMoreOrdersFailed).toBe(false);
-    expect(flow.selectedOrderNumbers).toEqual(['WO-1']);
+    expect(lotIds()).toEqual(['LOT-20', 'LOT-21']);
+    expect(flow.loadMoreOrderLotsFailed).toBe(false);
+    expect(flow.selectedLotNumbers).toEqual(['LOT-1']);
   } finally {
     await act(async () => renderer?.unmount());
     jest.mocked(useFocusEffect).mockReset();
@@ -117,6 +128,7 @@ it('enforces date and sequence FIFO independently for each part number', async (
         orders: [
           {
             orderNumber: 'WO-01',
+            lotNumber: 'LOT-01',
             finishParts: [
               {
                 stkNumber: finished,
@@ -125,6 +137,10 @@ it('enforces date and sequence FIFO independently for each part number', async (
                 stkCount: 1,
               },
             ],
+          },
+          {
+            orderNumber: 'WO-02',
+            lotNumber: 'LOT-01',
           },
         ],
         availableParts,
@@ -143,8 +159,8 @@ it('enforces date and sequence FIFO independently for each part number', async (
   await act(async () => {
     renderer = ReactTestRenderer.create(<TestFlow />);
   });
-  await act(async () => flow.handleSelectOrders(['WO-01']));
-  await act(async () => flow.handleFetchOrder());
+  await act(async () => flow.handleSelectOrderLots(['LOT-01']));
+  await act(async () => flow.handleFetchOrderLots());
   await act(async () => flow.handleStartScan());
   mockGet.mockClear();
 
@@ -213,7 +229,7 @@ it('enforces date and sequence FIFO independently for each part number', async (
   expect(httpClient.post).toHaveBeenCalledWith(
     '/MaterialFeedings/ByOrderNumbers',
     {
-      orderNumbers: ['WO-01'],
+      orderNumbers: ['WO-01', 'WO-02'],
       processedDate: expect.any(String),
       materialFeedingItems: [
         { partBatchId: 2 },

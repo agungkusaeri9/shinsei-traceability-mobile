@@ -132,6 +132,8 @@ export {
   fetchOrders,
   fetchOrderById,
   fetchOrdersByOrderNumbers,
+  fetchOrderLots,
+  fetchOrdersByLotNumbers,
 } from '../../../services/orderService';
 
 // ─── Material Feedings (Stock Out) ──────────────────────────────────────

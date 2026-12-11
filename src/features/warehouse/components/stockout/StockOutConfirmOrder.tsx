@@ -22,7 +22,7 @@ type Props = {
   onStartScan: () => void;
 };
 
-/** Stock Out step 2: review Work Order detail before scanning. */
+/** Stock Out step 2: review selected lot detail before scanning. */
 const StockOutConfirmOrder: React.FC<Props> = ({
   orders,
   availableCount,
@@ -38,7 +38,7 @@ const StockOutConfirmOrder: React.FC<Props> = ({
     >
       <InfoBanner
         icon={<Factory color={colors.orange} size={20} />}
-        text="Pastikan data Order sudah benar sebelum memulai scan"
+        text="Pastikan data Lot Number sudah benar sebelum memulai scan"
         bgColor={`${colors.orange}12`}
       />
 
@@ -49,11 +49,13 @@ const StockOutConfirmOrder: React.FC<Props> = ({
       </View>
 
       <StockOutCollapsibleSection
-        title="Detail Order"
+        title="Detail Lot"
         summary={
-          orders.length === 1
-            ? orders[0].orderNumber
-            : `${orders.length} order dipilih`
+          new Set(orders.map(order => order.lotNumber)).size === 1
+            ? orders[0].lotNumber
+            : `${
+                new Set(orders.map(order => order.lotNumber)).size
+              } lot dipilih`
         }
         icon={<ClipboardList color={colors.orange} size={18} />}
         accent={colors.orange}
@@ -64,15 +66,13 @@ const StockOutConfirmOrder: React.FC<Props> = ({
             style={[styles.order, index > 0 && styles.orderDivider]}
             key={order.id}
           >
-            <Text style={styles.orderNumber}>{order.orderNumber}</Text>
+            <Text style={styles.orderNumber}>{order.lotNumber}</Text>
+            <DetailRow label="Order Number" value={order.orderNumber} />
             <DetailRow label="PO Number" value={order.poNumber} />
             <DetailRow label="Customer" value={order.customerName || 'N/A'} />
             <DetailRow label="Model" value={order.productName || 'N/A'} />
             <DetailRow label="Lot Number" value={order.lotNumber} />
-            <DetailRow
-              label="Lot Quantity"
-              value={String(order.lotQuantity)}
-            />
+            <DetailRow label="Lot Quantity" value={String(order.lotQuantity)} />
           </View>
         ))}
       </StockOutCollapsibleSection>

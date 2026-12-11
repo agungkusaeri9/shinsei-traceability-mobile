@@ -38,8 +38,7 @@ jest.mock('../src/components/Button', () => 'Button');
 
 beforeEach(() => jest.clearAllMocks());
 
-it('menampilkan Created sebagai filter default dan dapat mengaktifkan Partial', async () => {
-  const onToggleOrderStatus = jest.fn();
+it('tidak menampilkan filter status untuk pemilihan lot number', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   await act(async () => {
@@ -47,18 +46,16 @@ it('menampilkan Created sebagai filter default dan dapat mengaktifkan Partial', 
       <StockOutSelectOrder
         refreshing={false}
         onRefresh={jest.fn()}
-        loadingOrders={false}
-        loadingMoreOrders={false}
-        hasMoreOrders={false}
-        loadMoreOrdersFailed={false}
-        orderSearch=""
-        onOrderSearchChange={jest.fn()}
-        onLoadMoreOrders={jest.fn()}
-        orderStatuses={['created']}
-        onToggleOrderStatus={onToggleOrderStatus}
-        orderOptions={[]}
-        selectedOrderNumbers={[]}
-        onSelectOrders={jest.fn()}
+        loadingOrderLots={false}
+        loadingMoreOrderLots={false}
+        hasMoreOrderLots={false}
+        loadMoreOrderLotsFailed={false}
+        orderLotSearch=""
+        onOrderLotSearchChange={jest.fn()}
+        onLoadMoreOrderLots={jest.fn()}
+        orderLotOptions={[]}
+        selectedLotNumbers={[]}
+        onSelectOrderLots={jest.fn()}
         onSearch={jest.fn()}
         loadingOrderDetail={false}
         onCancel={jest.fn()}
@@ -70,52 +67,49 @@ it('menampilkan Created sebagai filter default dan dapat mengaktifkan Partial', 
     .findAllByType(TouchableOpacity)
     .filter(node => node.props.accessibilityRole === 'checkbox');
 
-  expect(statusFilters).toHaveLength(2);
-  expect(statusFilters[0].props.accessibilityState.checked).toBe(true);
-  expect(statusFilters[1].props.accessibilityState.checked).toBe(false);
-
-  await act(async () => statusFilters[1].props.onPress());
-  expect(onToggleOrderStatus).toHaveBeenCalledWith('partial');
+  expect(statusFilters).toHaveLength(0);
 
   await act(async () => renderer.unmount());
 });
 
-it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian aktif', async () => {
-  const orders = [
-    { id: 'WO-001', label: 'WO-001 - Customer Alpha' },
-    { id: 'WO-002', label: 'WO-002 - Customer Beta' },
+it('membuka dropdown sekali ketuk dan memilih beberapa lot dengan pencarian aktif', async () => {
+  const orderLots = [
+    { id: 'LOT-001', label: 'LOT-001 - Customer Alpha' },
+    { id: 'LOT-002', label: 'LOT-002 - Customer Beta' },
   ];
-  const onSelectOrders = jest.fn();
-  const onLoadMoreOrders = jest.fn();
-  const onOrderSearchChange = jest.fn();
+  const onSelectOrderLots = jest.fn();
+  const onLoadMoreOrderLots = jest.fn();
+  const onOrderLotSearchChange = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   const Selection = () => {
     const [selected, setSelected] = React.useState<string[]>([]);
     const [query, setQuery] = React.useState('');
     const results =
-      query === 'beta' ? [orders[1]] : query === 'alpha' ? [orders[0]] : orders;
+      query === 'beta'
+        ? [orderLots[1]]
+        : query === 'alpha'
+        ? [orderLots[0]]
+        : orderLots;
     return (
       <StockOutSelectOrder
         refreshing={false}
         onRefresh={jest.fn()}
-        loadingOrders={false}
-        loadingMoreOrders={false}
-        hasMoreOrders
-        loadMoreOrdersFailed={false}
-        orderSearch={query}
-        onOrderSearchChange={value => {
-          onOrderSearchChange(value);
+        loadingOrderLots={false}
+        loadingMoreOrderLots={false}
+        hasMoreOrderLots
+        loadMoreOrderLotsFailed={false}
+        orderLotSearch={query}
+        onOrderLotSearchChange={value => {
+          onOrderLotSearchChange(value);
           setQuery(value.trim());
         }}
-        onLoadMoreOrders={onLoadMoreOrders}
-        orderStatuses={['created']}
-        onToggleOrderStatus={jest.fn()}
-        orderOptions={results}
-        selectedOrderNumbers={selected}
-        onSelectOrders={next => {
+        onLoadMoreOrderLots={onLoadMoreOrderLots}
+        orderLotOptions={results}
+        selectedLotNumbers={selected}
+        onSelectOrderLots={next => {
           setSelected(next);
-          onSelectOrders(next);
+          onSelectOrderLots(next);
         }}
         onSearch={jest.fn()}
         loadingOrderDetail={false}
@@ -138,17 +132,18 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
       .findAllByType(Text)
       .some(
         text =>
-          text.props.children === 'Pilih Order untuk memulai proses stock out',
+          text.props.children ===
+          'Pilih Lot Number untuk memulai proses stock out',
       );
 
   expect(guidance()).toBe(true);
-  expect(findButton(orders[0].label)).toBeUndefined();
+  expect(findButton(orderLots[0].label)).toBeUndefined();
   expect(
     renderer.root.findByType(ScrollView).props.refreshControl.props.enabled,
   ).toBe(true);
-  await act(async () => findButton('Pilih Order...')?.props.onPress());
+  await act(async () => findButton('Pilih Lot Number...')?.props.onPress());
   expect(guidance()).toBe(true);
-  expect(findButton(orders[0].label)).toBeDefined();
+  expect(findButton(orderLots[0].label)).toBeDefined();
   const [outerScroll, orderScroll] = renderer.root.findAllByType(ScrollView);
   expect(outerScroll.props.scrollEnabled).toBe(false);
   expect(outerScroll.props.refreshControl.props.enabled).toBe(false);
@@ -162,9 +157,9 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
       },
     });
   scrollOrders(100);
-  expect(onLoadMoreOrders).not.toHaveBeenCalled();
+  expect(onLoadMoreOrderLots).not.toHaveBeenCalled();
   scrollOrders(250);
-  expect(onLoadMoreOrders).toHaveBeenCalledTimes(1);
+  expect(onLoadMoreOrderLots).toHaveBeenCalledTimes(1);
   const actionTitles = () =>
     renderer.root.findAllByType(Button).map(button => button.props.title);
   expect(actionTitles()).toEqual(['Batal', 'Cari']);
@@ -178,9 +173,9 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
   expect(guidance()).toBe(true);
 
   await act(async () => search.props.onChangeText(' beta '));
-  expect(onOrderSearchChange).toHaveBeenCalledWith(' beta ');
-  expect(findButton(orders[0].label)).toBeUndefined();
-  expect(findButton(orders[1].label)).toBeDefined();
+  expect(onOrderLotSearchChange).toHaveBeenCalledWith(' beta ');
+  expect(findButton(orderLots[0].label)).toBeUndefined();
+  expect(findButton(orderLots[1].label)).toBeDefined();
 
   const onKeyboardHide = jest
     .mocked(Keyboard.addListener)
@@ -198,21 +193,21 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
   ).toBe(false);
   expect(search.props.value).toBe(' beta ');
 
-  await act(async () => findButton(orders[1].label)?.props.onPress());
-  expect(onSelectOrders).toHaveBeenCalledWith(['WO-002']);
+  await act(async () => findButton(orderLots[1].label)?.props.onPress());
+  expect(onSelectOrderLots).toHaveBeenCalledWith(['LOT-002']);
   expect(search.props.value).toBe(' beta ');
-  expect(findButton(orders[1].label)?.props.accessibilityState.checked).toBe(
+  expect(findButton(orderLots[1].label)?.props.accessibilityState.checked).toBe(
     true,
   );
 
   await act(async () => search.props.onChangeText(' alpha '));
-  await act(async () => findButton(orders[0].label)?.props.onPress());
-  expect(onSelectOrders).toHaveBeenLastCalledWith(['WO-002', 'WO-001']);
-  expect(findButton('2 Order dipilih')).toBeDefined();
+  await act(async () => findButton(orderLots[0].label)?.props.onPress());
+  expect(onSelectOrderLots).toHaveBeenLastCalledWith(['LOT-002', 'LOT-001']);
+  expect(findButton('2 Lot Number dipilih')).toBeDefined();
 
   await act(async () => search.props.onChangeText(''));
-  await act(async () => findButton(orders[1].label)?.props.onPress());
-  expect(onSelectOrders).toHaveBeenLastCalledWith(['WO-001']);
+  await act(async () => findButton(orderLots[1].label)?.props.onPress());
+  expect(onSelectOrderLots).toHaveBeenLastCalledWith(['LOT-001']);
   expect(Keyboard.dismiss).not.toHaveBeenCalled();
   expect(renderer.root.findAllByType(TextInput)).toHaveLength(1);
 

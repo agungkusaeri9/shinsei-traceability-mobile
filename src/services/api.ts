@@ -57,6 +57,8 @@ export const API_ENDPOINTS = {
   WH_STOCK_INS: '/wh-stock-ins',
   ORDERS: '/Orders',
   ORDERS_BY_ORDER_NUMBERS: '/Orders/ByOrderNumbers',
+  ORDERS_BY_LOT_NUMBERS: '/Orders/ByLotNumbers',
+  ORDER_LOTS_LIST: '/OrderLots',
   ORDER_LOTS_SEARCH: '/OrderLots/search',
   MATERIAL_FEEDINGS: '/MaterialFeedings',
   MATERIAL_FEEDINGS_BY_ORDER_NUMBERS: '/MaterialFeedings/ByOrderNumbers',

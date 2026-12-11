@@ -241,6 +241,23 @@ export interface StockOutOrderDetail extends OrderSummary {
   finishParts?: FinishPart[] | null;
 }
 
+export interface StockOutOrderLotProduct {
+  id: number;
+  name: string;
+  code: string;
+  description: string;
+  customerId: number;
+  customerName: string;
+  quantity: number;
+}
+
+export interface StockOutOrderLot {
+  id: number;
+  lotNumber: string;
+  products: StockOutOrderLotProduct[];
+  created_at: string;
+}
+
 export interface CombinedOrderRequirements {
   orders: StockOutOrderDetail[];
   availableParts: AvailablePart[];
@@ -401,10 +418,14 @@ export type OrderStatus =
   | 'completed'
   | string;
 
-export type StockOutOrderStatus = 'created' | 'partial';
-
 export interface FetchOrdersParams {
   status?: OrderStatus;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface FetchOrderLotsParams {
   search?: string;
   page?: number;
   limit?: number;

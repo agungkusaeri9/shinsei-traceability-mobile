@@ -35,6 +35,7 @@ type Props = {
   disabled?: boolean;
   emptyMessage?: string;
   refreshControl?: ScrollViewProps['refreshControl'];
+  selectedCountLabel?: string;
 } & (
   | {
       selectedValue: string;
@@ -77,6 +78,7 @@ const InlineDropdown: React.FC<Props> = ({
   disabled = false,
   emptyMessage = 'Data tidak ditemukan',
   refreshControl,
+  selectedCountLabel = 'Order',
 }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -139,7 +141,7 @@ const InlineDropdown: React.FC<Props> = ({
   const hasSelection = Boolean(selectedValues?.length || selectedValue);
   const showClear = clearable && hasSelection;
   const selectedLabel = selectedValues
-    ? `${selectedValues.length} Order dipilih`
+    ? `${selectedValues.length} ${selectedCountLabel} dipilih`
     : options.find(o => o.id === selectedValue)?.label;
   const fillsAvailableSpace = compact && open;
   const Chevron = open ? ChevronUp : ChevronDown;

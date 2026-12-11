@@ -22,13 +22,12 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
   const flow = useStockOutFlow({ onExit: () => navigation.goBack() });
   const {
     step,
-    loadingOrders,
-    loadingMoreOrders,
-    hasMoreOrders,
-    loadMoreOrdersFailed,
-    orderSearch,
-    orderStatuses,
-    selectedOrderNumbers,
+    loadingOrderLots,
+    loadingMoreOrderLots,
+    hasMoreOrderLots,
+    loadMoreOrderLotsFailed,
+    orderLotSearch,
+    selectedLotNumbers,
     requirements,
     loadingOrderDetail,
     scannedStkNumbers,
@@ -37,14 +36,13 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
     pendingCount,
     availableCount,
     missingParts,
-    orderDropdownOptions,
+    orderLotDropdownOptions,
     headerSubtitle,
     onRefresh,
-    handleOrderSearchChange,
-    handleLoadMoreOrders,
-    handleToggleOrderStatus,
-    handleSelectOrders,
-    handleFetchOrder,
+    handleOrderLotSearchChange,
+    handleLoadMoreOrderLots,
+    handleSelectOrderLots,
+    handleFetchOrderLots,
     handleStartScan,
     handleSubmit,
     handleReset,
@@ -60,38 +58,36 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
         icon={<ArrowUpFromLine color={colors.orange} size={18} />}
         iconBgColor={`${colors.orange}25`}
         onBack={handleBackHeader}
-        compact={step === 'select_wo'}
+        compact={step === 'select_lot'}
       />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.contentContainer}
       >
-        {/* ── Step 1: Select Order ──────────────────────── */}
-        {step === 'select_wo' && (
+        {/* ── Step 1: Select Lot ────────────────────────── */}
+        {step === 'select_lot' && (
           <StockOutSelectOrder
             refreshing={refreshing}
             onRefresh={onRefresh}
-            loadingOrders={loadingOrders}
-            loadingMoreOrders={loadingMoreOrders}
-            hasMoreOrders={hasMoreOrders}
-            loadMoreOrdersFailed={loadMoreOrdersFailed}
-            orderSearch={orderSearch}
-            onOrderSearchChange={handleOrderSearchChange}
-            onLoadMoreOrders={handleLoadMoreOrders}
-            orderStatuses={orderStatuses}
-            onToggleOrderStatus={handleToggleOrderStatus}
-            orderOptions={orderDropdownOptions}
-            selectedOrderNumbers={selectedOrderNumbers}
-            onSelectOrders={handleSelectOrders}
-            onSearch={handleFetchOrder}
+            loadingOrderLots={loadingOrderLots}
+            loadingMoreOrderLots={loadingMoreOrderLots}
+            hasMoreOrderLots={hasMoreOrderLots}
+            loadMoreOrderLotsFailed={loadMoreOrderLotsFailed}
+            orderLotSearch={orderLotSearch}
+            onOrderLotSearchChange={handleOrderLotSearchChange}
+            onLoadMoreOrderLots={handleLoadMoreOrderLots}
+            orderLotOptions={orderLotDropdownOptions}
+            selectedLotNumbers={selectedLotNumbers}
+            onSelectOrderLots={handleSelectOrderLots}
+            onSearch={handleFetchOrderLots}
             loadingOrderDetail={loadingOrderDetail}
             onCancel={() => navigation.goBack()}
           />
         )}
 
-        {/* ── Step 2: Confirm Order ─────────────────────── */}
-        {step === 'confirm_wo' && requirements && (
+        {/* ── Step 2: Confirm Lot ───────────────────────── */}
+        {step === 'confirm_lot' && requirements && (
           <StockOutConfirmOrder
             orders={requirements.orders}
             availableCount={availableCount}
@@ -121,15 +117,13 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
         {step === 'finished' && requirements && (
           <FinishedView
             title="Stock Out Selesai!"
-            subtitle={`Stock Out untuk ${requirements.orders.length} Order berhasil diproses`}
+            subtitle={`Stock Out untuk ${selectedLotNumbers.length} Lot Number berhasil diproses`}
             summary={
               <>
                 <DetailRow
                   layout="column"
-                  label="Order Number"
-                  value={requirements.orders
-                    .map(order => order.orderNumber)
-                    .join(', ')}
+                  label="Lot Number"
+                  value={selectedLotNumbers.join(', ')}
                 />
                 <DetailRow
                   layout="column"
