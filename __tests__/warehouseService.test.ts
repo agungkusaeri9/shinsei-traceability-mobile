@@ -231,7 +231,27 @@ describe('warehouseService', () => {
 
   describe('multi-order stock out', () => {
     it('requests combined requirements with repeated, encoded order numbers', async () => {
-      const requirements = { orders: [], availableParts: [], missingParts: [] };
+      const requirements = {
+        orders: [
+          {
+            orderNumber: 'ord-1',
+            orderType: 'PRODUCT',
+            finishParts: [
+              {
+                stkNumber: 'STK-001',
+                partId: 1,
+                partNumber: 'P-01',
+                stkCount: 1,
+              },
+            ],
+          },
+          { orderNumber: 'ord1.1 & 2' },
+        ],
+        availableParts: [],
+        missingParts: [
+          { stkNumber: null, partId: 2, partNumber: 'P-02', stkCount: 2 },
+        ],
+      };
       mockGet.mockResolvedValueOnce({
         data: { status: true, message: 'Success', data: requirements },
       });

@@ -93,6 +93,7 @@ const StockOutScreen: React.FC<Props> = ({ navigation }) => {
         {step === 'scanning' && requirements && (
           <StockOutScanningList
             parts={requirements.availableParts}
+            finishPartOrders={requirements.orders}
             scannedStkNumbers={scannedStkNumbers}
             scannedCount={scannedStkNumbers.size}
             availableCount={availableCount}

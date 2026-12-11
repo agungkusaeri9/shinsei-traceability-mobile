@@ -19,10 +19,16 @@ import {
 import { colors } from '../../../../theme';
 import Button from '../../../../components/Button';
 import StkScanProgress from '../StkScanProgress';
-import type { AvailablePart, MissingPart } from '../../types';
+import type {
+  AvailablePart,
+  FinishPart,
+  MissingPart,
+  StockOutOrderDetail,
+} from '../../types';
 
 type Props = {
   parts: AvailablePart[];
+  finishPartOrders: Pick<StockOutOrderDetail, 'orderNumber' | 'finishParts'>[];
   scannedStkNumbers: Set<string>;
   scannedCount: number;
   availableCount: number;
@@ -33,11 +39,19 @@ type Props = {
   onCancel: () => void;
 };
 
-type ScanTab = 'pending' | 'scanned' | 'missing';
+type ScanTab = 'pending' | 'scanned' | 'missing' | 'finished';
 
 type ScanListRow =
   | { key: string; type: 'stk'; stkNumber: string }
   | { key: string; type: 'missing'; part: MissingPart }
+  | {
+      key: string;
+      type: 'finished';
+      orderNumber: string;
+      partNumber: string;
+      stkCount: number;
+      expanded: boolean;
+    }
   | {
       key: string;
       type: 'group';
@@ -52,6 +66,7 @@ const listAnchor = { minIndexForVisible: 0 };
 
 const StockOutScanningList: React.FC<Props> = ({
   parts,
+  finishPartOrders,
   scannedStkNumbers,
   scannedCount,
   availableCount,
@@ -79,6 +94,22 @@ const StockOutScanningList: React.FC<Props> = ({
     return Array.from(byPart.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [parts]);
 
+  const finishedOrders = useMemo(
+    () =>
+      finishPartOrders.map(({ orderNumber, finishParts }) => {
+        const groupsByPart = new Map<string, FinishPart[]>();
+        let stkCount = 0;
+        for (const part of finishParts ?? []) {
+          const group = groupsByPart.get(part.partNumber);
+          if (group) group.push(part);
+          else groupsByPart.set(part.partNumber, [part]);
+          stkCount += part.stkCount;
+        }
+        return { orderNumber, groupsByPart, stkCount };
+      }),
+    [finishPartOrders],
+  );
+
   const rows = useMemo<ScanListRow[]>(() => {
     if (activeTab === 'missing') {
       return missingParts
@@ -88,6 +119,43 @@ const StockOutScanningList: React.FC<Props> = ({
           type: 'missing',
           part,
         }));
+    }
+
+    if (activeTab === 'finished') {
+      const result: ScanListRow[] = [];
+      for (const { orderNumber, groupsByPart } of finishedOrders) {
+        for (const [partNumber, partsInGroup] of groupsByPart) {
+          const partMatches = partNumber.toLowerCase().includes(query);
+          const matches = partsInGroup.filter(
+            part => partMatches || part.stkNumber.toLowerCase().includes(query),
+          );
+          if (matches.length === 0) continue;
+
+          const key = JSON.stringify(['finished', orderNumber, partNumber]);
+          const expanded = Boolean(query) || expandedGroups.has(key);
+          result.push({
+            key,
+            type: 'finished',
+            orderNumber,
+            partNumber,
+            stkCount: partsInGroup.reduce(
+              (total, part) => total + part.stkCount,
+              0,
+            ),
+            expanded,
+          });
+          if (expanded) {
+            for (const { stkNumber, partId } of matches) {
+              result.push({
+                key: JSON.stringify([key, stkNumber, partId]),
+                type: 'stk',
+                stkNumber,
+              });
+            }
+          }
+        }
+      }
+      return result;
     }
 
     const showScanned = activeTab === 'scanned';
@@ -124,6 +192,7 @@ const StockOutScanningList: React.FC<Props> = ({
   }, [
     activeTab,
     expandedGroups,
+    finishedOrders,
     groups,
     missingParts,
     query,
@@ -138,18 +207,24 @@ const StockOutScanningList: React.FC<Props> = ({
     },
     { id: 'scanned', label: 'Sudah scan', count: scannedCount },
     { id: 'missing', label: 'Stok kurang', count: missingParts.length },
+    {
+      id: 'finished',
+      label: 'Finish Part',
+      count: finishedOrders.reduce((total, order) => total + order.stkCount, 0),
+    },
   ];
   const emptyMessage = {
     pending: 'Semua STK tersedia sudah di-scan.',
     scanned: 'Belum ada STK yang berhasil di-scan.',
     missing: 'Tidak ada kekurangan stok.',
+    finished: 'Belum ada part yang sudah diproses.',
   }[activeTab];
 
-  const toggleGroup = (partNumber: string) => {
+  const toggleGroup = (key: string) => {
     setExpandedGroups(previous => {
       const next = new Set(previous);
-      if (next.has(partNumber)) next.delete(partNumber);
-      else next.add(partNumber);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
@@ -167,9 +242,33 @@ const StockOutScanningList: React.FC<Props> = ({
       );
     }
 
-    const StatusIcon = activeTab === 'scanned' ? CheckCircle2 : Circle;
-    const statusColor =
-      activeTab === 'scanned' ? colors.success : colors.textMuted;
+    if (item.type === 'finished') {
+      const Chevron = item.expanded ? ChevronDown : ChevronRight;
+      return (
+        <Pressable
+          style={styles.card}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.partNumber}, Order ${item.orderNumber}, ${item.stkCount} STK diproses`}
+          accessibilityState={{ expanded: item.expanded }}
+          disabled={Boolean(query)}
+          onPress={() => toggleGroup(item.key)}
+        >
+          <CheckCircle2 color={colors.success} size={18} />
+          <View style={styles.rowDetails}>
+            <Text style={styles.partNumber}>{item.partNumber}</Text>
+            <Text style={styles.rowMeta}>Order: {item.orderNumber}</Text>
+          </View>
+          <Text style={[styles.count, styles.complete]}>
+            {item.stkCount} STK
+          </Text>
+          <Chevron color={colors.textMuted} size={18} />
+        </Pressable>
+      );
+    }
+
+    const isProcessed = activeTab === 'scanned' || activeTab === 'finished';
+    const StatusIcon = isProcessed ? CheckCircle2 : Circle;
+    const statusColor = isProcessed ? colors.success : colors.textMuted;
     if (item.type === 'stk') {
       return (
         <View style={styles.stkRow}>

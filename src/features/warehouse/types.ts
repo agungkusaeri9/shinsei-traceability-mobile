@@ -234,12 +234,19 @@ export interface MissingPart {
   stkCount: number;
 }
 
+export type FinishPart = AvailablePart;
+
+export interface StockOutOrderDetail extends OrderSummary {
+  orderType?: string;
+  finishParts?: FinishPart[] | null;
+}
+
 export interface CombinedOrderRequirements {
-  orders: OrderSummary[];
+  orders: StockOutOrderDetail[];
   availableParts: AvailablePart[];
   missingParts: MissingPart[];
 }
-
+11
 export interface Order {
   id: number;
   poNumber: string;

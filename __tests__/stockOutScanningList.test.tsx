@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, Pressable, TextInput } from 'react-native';
+import { FlatList, Pressable, Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import StockOutScanningList from '../src/features/warehouse/components/stockout/StockOutScanningList';
 
@@ -25,6 +25,7 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 const props: React.ComponentProps<typeof StockOutScanningList> = {
+  finishPartOrders: [],
   parts: [
     { partId: 1, partNumber: 'PART-A', stkNumber: 'STK-001', stkCount: 1 },
     { partId: 1, partNumber: 'PART-A', stkNumber: 'STK-002', stkCount: 1 },
@@ -112,5 +113,89 @@ it('groups STKs, filters by barcode and moves completed groups to the scanned ta
   expect(rows()).toEqual([
     expect.objectContaining({ partNumber: 'PART-B', singleStk: 'STK-003' }),
   ]);
+  await act(async () => renderer.unmount());
+});
+
+it('shows finished STKs separately by order and searches their barcodes', async () => {
+  const finishPartOrders = [
+    {
+      orderNumber: 'WO-01',
+      finishParts: [
+        { partId: 1, partNumber: 'PART-A', stkNumber: 'STK-101', stkCount: 2 },
+      ],
+    },
+    {
+      orderNumber: 'WO-02',
+      finishParts: [
+        { partId: 2, partNumber: 'PART-A', stkNumber: 'STK-102', stkCount: 1 },
+      ],
+    },
+    { orderNumber: 'WO-03' },
+  ];
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <StockOutScanningList {...props} finishPartOrders={finishPartOrders} />,
+    );
+  });
+  const list = () => renderer.root.findByType(FlatList);
+  const tabs = () =>
+    renderer.root
+      .findAllByType(Pressable)
+      .filter(node => node.props.accessibilityRole === 'tab');
+
+  expect(tabs()).toHaveLength(4);
+  expect(
+    tabs()[3]
+      .findAllByType(Text)
+      .map(node => node.props.children),
+  ).toEqual(['Finish Part', 3]);
+  await act(async () => tabs()[3].props.onPress());
+  expect(list().props.data).toEqual([
+    expect.objectContaining({ orderNumber: 'WO-01', stkCount: 2 }),
+    expect.objectContaining({ orderNumber: 'WO-02', stkCount: 1 }),
+  ]);
+  const firstGroup = list().props.data[0];
+  const renderedGroup = list().props.renderItem({ item: firstGroup });
+  await act(async () => renderedGroup.props.onPress());
+  expect(list().props.data).toEqual([
+    expect.objectContaining({ orderNumber: 'WO-01', expanded: true }),
+    expect.objectContaining({ stkNumber: 'STK-101' }),
+    expect.objectContaining({ orderNumber: 'WO-02', expanded: false }),
+  ]);
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Buka pencarian STK' })
+      .props.onPress();
+  });
+  await act(async () => {
+    renderer.root.findByType(TextInput).props.onChangeText('stk-102');
+  });
+  expect(list().props.data).toEqual([
+    expect.objectContaining({ orderNumber: 'WO-02', expanded: true }),
+    expect.objectContaining({ stkNumber: 'STK-102' }),
+  ]);
+  await act(async () => tabs()[1].props.onPress());
+  expect(list().props.data).toEqual([]);
+  await act(async () => renderer.unmount());
+});
+
+it('shows the Finish Part tab even when no history is returned', async () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(<StockOutScanningList {...props} />);
+  });
+  const tabs = () =>
+    renderer.root
+      .findAllByType(Pressable)
+      .filter(node => node.props.accessibilityRole === 'tab');
+  expect(tabs()).toHaveLength(4);
+  await act(async () => tabs()[3].props.onPress());
+  const list = renderer.root.findByType(FlatList);
+  expect(list.props.data).toEqual([]);
+  expect(list.props.ListEmptyComponent.props.children).toBe(
+    'Belum ada part yang sudah diproses.',
+  );
   await act(async () => renderer.unmount());
 });

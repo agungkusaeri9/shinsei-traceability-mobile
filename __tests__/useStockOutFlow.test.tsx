@@ -10,7 +10,7 @@ jest.mock('../src/hooks/useKeyenceScanner', () => ({
 }));
 jest.mock('../src/services/httpClient', () => ({
   __esModule: true,
-  default: { get: jest.fn() },
+  default: { get: jest.fn(), post: jest.fn() },
 }));
 jest.mock('../src/services/toastService', () => ({
   showError: jest.fn(),
@@ -25,6 +25,7 @@ it('enforces date and sequence FIFO independently for each part number', async (
   const next = 'STK202612080001';
   const newest = 'STK202612080002';
   const otherPart = 'STK202612080003';
+  const finished = 'STK202612070001';
   const availableParts = [newest, next, otherPart, oldest].map(stkNumber => ({
     stkNumber,
     partId: stkNumber === otherPart ? 2 : 1,
@@ -35,7 +36,19 @@ it('enforces date and sequence FIFO independently for each part number', async (
     data: {
       status: true,
       data: {
-        orders: [{ orderNumber: 'WO-01' }],
+        orders: [
+          {
+            orderNumber: 'WO-01',
+            finishParts: [
+              {
+                stkNumber: finished,
+                partId: 3,
+                partNumber: 'PART-A',
+                stkCount: 1,
+              },
+            ],
+          },
+        ],
         availableParts,
         missingParts: [],
       },
@@ -59,6 +72,9 @@ it('enforces date and sequence FIFO independently for each part number', async (
 
   const scan = (stkNumber: string) =>
     act(async () => flow.handleScanStk(stkNumber));
+  await scan(finished);
+  expect(flow.scannedStkNumbers.size).toBe(0);
+  expect(mockGet).not.toHaveBeenCalled();
   await scan(next);
   expect(showError).toHaveBeenLastCalledWith(
     `Scan ${oldest} terlebih dahulu.`,
@@ -111,6 +127,23 @@ it('enforces date and sequence FIFO independently for each part number', async (
   await scan(newest);
   expect(flow.scannedStkNumbers).toEqual(
     new Set([otherPart, oldest, next, newest]),
+  );
+  jest
+    .mocked(httpClient.post)
+    .mockResolvedValueOnce({ data: { status: true } });
+  await act(async () => flow.handleSubmit());
+  expect(httpClient.post).toHaveBeenCalledWith(
+    '/MaterialFeedings/ByOrderNumbers',
+    {
+      orderNumbers: ['WO-01'],
+      processedDate: expect.any(String),
+      materialFeedingItems: [
+        { partBatchId: 2 },
+        { partBatchId: 1 },
+        { partBatchId: 3 },
+        { partBatchId: 4 },
+      ],
+    },
   );
   await act(async () => renderer.unmount());
 });
