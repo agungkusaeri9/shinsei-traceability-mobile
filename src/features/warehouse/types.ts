@@ -405,5 +405,7 @@ export type StockOutOrderStatus = 'created' | 'partial';
 
 export interface FetchOrdersParams {
   status?: OrderStatus;
-  [key: string]: any;
+  search?: string;
+  page?: number;
+  limit?: number;
 }

@@ -21,6 +21,9 @@ import type {
   StockOutOrderStatus,
 } from '../types';
 
+const ORDER_PAGE_SIZE = 10;
+const ORDER_SEARCH_DELAY_MS = 300;
+
 export type StockOutStep = 'select_wo' | 'confirm_wo' | 'scanning' | 'finished';
 
 type UseStockOutFlowOptions = {
@@ -38,6 +41,10 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
     'created',
   ]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [loadMoreOrdersFailed, setLoadMoreOrdersFailed] = useState(false);
   const [selectedOrderNumbers, setSelectedOrderNumbers] = useState<string[]>(
     [],
   );
@@ -57,56 +64,119 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
   const submittingRef = useRef(false);
   const fetchingRef = useRef(false);
   const orderRequestIdRef = useRef(0);
+  const loadingMoreOrdersRef = useRef(false);
+  const nextOrderPagesRef = useRef(new Map<StockOutOrderStatus, number>());
 
-  const loadOrders = useCallback(async () => {
-    const requestId = ++orderRequestIdRef.current;
-    setLoadingOrders(true);
-    try {
-      const responses = await Promise.all(
-        orderStatuses.map(status => fetchOrders({ status })),
-      );
-      if (requestId !== orderRequestIdRef.current) return;
+  const loadOrders = useCallback(
+    async (append: boolean) => {
+      const pages = append
+        ? Array.from(nextOrderPagesRef.current)
+        : orderStatuses.map(status => [status, 1] as const);
+      if (append && (loadingMoreOrdersRef.current || pages.length === 0)) {
+        return;
+      }
 
-      const combinedMap = new Map<number, OrderSummary>();
-      responses.forEach(response => {
-        if (Array.isArray(response)) {
-          response.forEach(order => combinedMap.set(order.id, order));
+      const requestId = ++orderRequestIdRef.current;
+      setLoadMoreOrdersFailed(false);
+      if (append) {
+        loadingMoreOrdersRef.current = true;
+        setLoadingMoreOrders(true);
+      } else {
+        nextOrderPagesRef.current.clear();
+        loadingMoreOrdersRef.current = false;
+        setHasMoreOrders(false);
+        setLoadingMoreOrders(false);
+        setLoadingOrders(true);
+      }
+
+      try {
+        const responses = await Promise.all(
+          pages.map(async ([status, page]) => ({
+            status,
+            page,
+            ...(await fetchOrders({
+              status,
+              page,
+              limit: ORDER_PAGE_SIZE,
+              search: orderSearch || undefined,
+            })),
+          })),
+        );
+        if (requestId !== orderRequestIdRef.current) return;
+
+        const nextPages = new Map<StockOutOrderStatus, number>();
+        for (const { status, page, pagination } of responses) {
+          if (pagination?.hasNextPage) {
+            nextPages.set(status, page + 1);
+          }
         }
-      });
-      const nextOrders = Array.from(combinedMap.values());
-      const availableOrderNumbers = new Set(
-        nextOrders.map(order => order.orderNumber),
-      );
-      setOrders(nextOrders);
-      setSelectedOrderNumbers(current =>
-        current.filter(orderNumber => availableOrderNumbers.has(orderNumber)),
-      );
-    } catch (error) {
-      if (requestId !== orderRequestIdRef.current) return;
-      setOrders([]);
-      setSelectedOrderNumbers([]);
-      showError(getErrorMessage(error, 'Gagal memuat data Order'));
-    } finally {
-      if (requestId === orderRequestIdRef.current) {
-        setLoadingOrders(false);
+        nextOrderPagesRef.current = nextPages;
+        setHasMoreOrders(nextPages.size > 0);
+        setOrders(current => {
+          const combined = new Map(
+            (append ? current : []).map(order => [order.id, order]),
+          );
+          for (const response of responses) {
+            for (const order of response.orders) {
+              combined.set(order.id, order);
+            }
+          }
+          return Array.from(combined.values());
+        });
+      } catch (error) {
+        if (requestId !== orderRequestIdRef.current) return;
+        setLoadMoreOrdersFailed(append);
+        showError(getErrorMessage(error, 'Gagal memuat data Order'));
+      } finally {
+        if (requestId === orderRequestIdRef.current) {
+          loadingMoreOrdersRef.current = false;
+          setLoadingMoreOrders(false);
+          setLoadingOrders(false);
+        }
       }
-    }
-  }, [orderStatuses]);
-
-  // Refetch orders when screen is focused
-  useFocusEffect(
-    useCallback(() => {
-      if (step === 'select_wo') {
-        loadOrders();
-      }
-    }, [loadOrders, step]),
+    },
+    [orderSearch, orderStatuses],
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      if (step !== 'select_wo') return;
+
+      setOrders([]);
+      setHasMoreOrders(false);
+      setLoadMoreOrdersFailed(false);
+      setLoadingMoreOrders(false);
+      setLoadingOrders(true);
+      let searchTimer: ReturnType<typeof setTimeout> | undefined;
+      if (orderSearch) {
+        searchTimer = setTimeout(() => loadOrders(false), ORDER_SEARCH_DELAY_MS);
+      } else {
+        loadOrders(false);
+      }
+
+      return () => {
+        clearTimeout(searchTimer);
+        orderRequestIdRef.current += 1;
+        nextOrderPagesRef.current.clear();
+        loadingMoreOrdersRef.current = false;
+      };
+    }, [loadOrders, orderSearch, step]),
+  );
+
+  const handleOrderSearchChange = (value: string) => {
+    setOrderSearch(value.trim());
+  };
+
+  const handleLoadMoreOrders = () => {
+    if (!loadingOrders) loadOrders(true);
+  };
+
   const onRefresh = useCallback(async () => {
+    if (loadingOrders) return;
     setRefreshing(true);
-    await loadOrders();
+    await loadOrders(false);
     setRefreshing(false);
-  }, [loadOrders]);
+  }, [loadOrders, loadingOrders]);
 
   const handleToggleOrderStatus = (status: StockOutOrderStatus) => {
     setOrderStatuses(current =>
@@ -149,6 +219,7 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
         throw new Error('Detail untuk sebagian Order tidak ditemukan');
       }
       setRequirements(detail);
+      setOrderSearch('');
       setStep('confirm_wo');
     } catch (error) {
       showError(getErrorMessage(error, 'Gagal memuat detail Order'));
@@ -329,6 +400,10 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
   return {
     step,
     loadingOrders,
+    loadingMoreOrders,
+    hasMoreOrders,
+    loadMoreOrdersFailed,
+    orderSearch,
     orderStatuses,
     selectedOrderNumbers,
     requirements,
@@ -342,6 +417,8 @@ export const useStockOutFlow = ({ onExit }: UseStockOutFlowOptions) => {
     orderDropdownOptions,
     headerSubtitle,
     onRefresh,
+    handleOrderSearchChange,
+    handleLoadMoreOrders,
     handleToggleOrderStatus,
     handleSelectOrders,
     handleFetchOrder,

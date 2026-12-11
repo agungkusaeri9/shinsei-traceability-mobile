@@ -69,6 +69,10 @@ const StockOutConfirmOrder: React.FC<Props> = ({
             <DetailRow label="Customer" value={order.customerName || 'N/A'} />
             <DetailRow label="Model" value={order.productName || 'N/A'} />
             <DetailRow label="Lot Number" value={order.lotNumber} />
+            <DetailRow
+              label="Lot Quantity"
+              value={String(order.lotQuantity)}
+            />
           </View>
         ))}
       </StockOutCollapsibleSection>

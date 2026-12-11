@@ -25,6 +25,10 @@ type Props = {
   clearable?: boolean;
   onToggle?: (isOpen: boolean) => void;
   onSearchChange?: (value: string) => void;
+  remoteSearch?: boolean;
+  listKey?: string;
+  onEndReached?: () => void;
+  listFooter?: React.ReactNode;
   onSearchFocus?: () => void;
   hideTriggerWhileOpen?: boolean;
   compact?: boolean;
@@ -63,6 +67,10 @@ const InlineDropdown: React.FC<Props> = ({
   clearable = false,
   onToggle,
   onSearchChange,
+  remoteSearch = false,
+  listKey,
+  onEndReached,
+  listFooter,
   onSearchFocus,
   hideTriggerWhileOpen = false,
   compact = false,
@@ -74,11 +82,21 @@ const InlineDropdown: React.FC<Props> = ({
   const [search, setSearch] = useState('');
 
   const filtered = useMemo(() => {
+    if (remoteSearch) return options;
     const query = search.trim().toLowerCase();
     return query
       ? options.filter(option => option.label.toLowerCase().includes(query))
       : options;
-  }, [search, options]);
+  }, [search, options, remoteSearch]);
+
+  const handleScroll: ScrollViewProps['onScroll'] = ({ nativeEvent }) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    const distanceFromEnd =
+      contentSize.height - layoutMeasurement.height - contentOffset.y;
+    if (distanceFromEnd <= 80 && contentOffset.y > 0) {
+      onEndReached?.();
+    }
+  };
 
   const toggleOpen = () => {
     const next = !open;
@@ -184,11 +202,14 @@ const InlineDropdown: React.FC<Props> = ({
             returnKeyType={compact ? 'done' : undefined}
           />
           <ScrollView
+            key={listKey}
             style={fillsAvailableSpace ? styles.fill : styles.dropdownList}
             nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={compact ? 'on-drag' : 'none'}
             refreshControl={refreshControl}
+            onScroll={onEndReached ? handleScroll : undefined}
+            scrollEventThrottle={onEndReached ? 100 : undefined}
           >
             {filtered.length === 0 ? (
               <Text style={styles.dropdownEmpty}>{emptyMessage}</Text>
@@ -231,6 +252,7 @@ const InlineDropdown: React.FC<Props> = ({
                 );
               })
             )}
+            {listFooter}
           </ScrollView>
         </View>
       )}

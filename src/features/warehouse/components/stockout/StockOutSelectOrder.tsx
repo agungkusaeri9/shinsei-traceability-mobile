@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   ScrollView,
@@ -21,6 +22,12 @@ type Props = {
   refreshing: boolean;
   onRefresh: () => void;
   loadingOrders: boolean;
+  loadingMoreOrders: boolean;
+  hasMoreOrders: boolean;
+  loadMoreOrdersFailed: boolean;
+  orderSearch: string;
+  onOrderSearchChange: (value: string) => void;
+  onLoadMoreOrders: () => void;
   orderStatuses: StockOutOrderStatus[];
   onToggleOrderStatus: (status: StockOutOrderStatus) => void;
   orderOptions: DropdownOption[];
@@ -36,6 +43,12 @@ const StockOutSelectOrder: React.FC<Props> = ({
   refreshing,
   onRefresh,
   loadingOrders,
+  loadingMoreOrders,
+  hasMoreOrders,
+  loadMoreOrdersFailed,
+  orderSearch,
+  onOrderSearchChange,
+  onLoadMoreOrders,
   orderStatuses,
   onToggleOrderStatus,
   orderOptions,
@@ -82,6 +95,8 @@ const StockOutSelectOrder: React.FC<Props> = ({
   const outerRefreshControl = React.cloneElement(refreshControl, {
     enabled: !dropdownOpen,
   });
+  const canLoadMore =
+    hasMoreOrders && !loadingOrders && !loadingOrderDetail && !loadingMoreOrders;
 
   return (
     <View style={styles.container}>
@@ -147,6 +162,31 @@ const StockOutSelectOrder: React.FC<Props> = ({
           onSelectMany={onSelectOrders}
           onToggle={handleDropdownToggle}
           onSearchFocus={() => setHideActions(true)}
+          onSearchChange={onOrderSearchChange}
+          remoteSearch
+          listKey={JSON.stringify([orderStatuses, orderSearch])}
+          onEndReached={
+            canLoadMore && !loadMoreOrdersFailed ? onLoadMoreOrders : undefined
+          }
+          listFooter={
+            loadingMoreOrders ? (
+              <ActivityIndicator
+                style={styles.listFooter}
+                color={colors.orange}
+                accessibilityLabel="Memuat order berikutnya"
+              />
+            ) : canLoadMore ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={onLoadMoreOrders}
+                style={styles.listFooter}
+              >
+                <Text style={styles.listFooterText}>
+                  {loadMoreOrdersFailed ? 'Coba lagi' : 'Muat order berikutnya'}
+                </Text>
+              </TouchableOpacity>
+            ) : null
+          }
           hideTriggerWhileOpen={searchAboveKeyboard}
           placeholder={loadingOrders ? 'Memuat order...' : 'Pilih Order...'}
           searchPlaceholder="Cari order atau customer"
@@ -223,6 +263,8 @@ const styles = StyleSheet.create({
   },
   filterChipText: { fontSize: 13, color: colors.textSecondary },
   filterChipTextSelected: { color: colors.headerWarehouse, fontWeight: '700' },
+  listFooter: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  listFooterText: { color: colors.textSecondary, fontSize: 13 },
   buttonRow: { flexDirection: 'row', gap: 8, paddingVertical: 6 },
   halfBtn: { flex: 1, minHeight: 44, paddingVertical: 8 },
 });

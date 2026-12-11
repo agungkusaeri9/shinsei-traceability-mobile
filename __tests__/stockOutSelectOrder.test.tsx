@@ -48,6 +48,12 @@ it('menampilkan Created sebagai filter default dan dapat mengaktifkan Partial', 
         refreshing={false}
         onRefresh={jest.fn()}
         loadingOrders={false}
+        loadingMoreOrders={false}
+        hasMoreOrders={false}
+        loadMoreOrdersFailed={false}
+        orderSearch=""
+        onOrderSearchChange={jest.fn()}
+        onLoadMoreOrders={jest.fn()}
         orderStatuses={['created']}
         onToggleOrderStatus={onToggleOrderStatus}
         orderOptions={[]}
@@ -80,18 +86,32 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
     { id: 'WO-002', label: 'WO-002 - Customer Beta' },
   ];
   const onSelectOrders = jest.fn();
+  const onLoadMoreOrders = jest.fn();
+  const onOrderSearchChange = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   const Selection = () => {
     const [selected, setSelected] = React.useState<string[]>([]);
+    const [query, setQuery] = React.useState('');
+    const results =
+      query === 'beta' ? [orders[1]] : query === 'alpha' ? [orders[0]] : orders;
     return (
       <StockOutSelectOrder
         refreshing={false}
         onRefresh={jest.fn()}
         loadingOrders={false}
+        loadingMoreOrders={false}
+        hasMoreOrders
+        loadMoreOrdersFailed={false}
+        orderSearch={query}
+        onOrderSearchChange={value => {
+          onOrderSearchChange(value);
+          setQuery(value.trim());
+        }}
+        onLoadMoreOrders={onLoadMoreOrders}
         orderStatuses={['created']}
         onToggleOrderStatus={jest.fn()}
-        orderOptions={orders}
+        orderOptions={results}
         selectedOrderNumbers={selected}
         onSelectOrders={next => {
           setSelected(next);
@@ -133,6 +153,18 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
   expect(outerScroll.props.scrollEnabled).toBe(false);
   expect(outerScroll.props.refreshControl.props.enabled).toBe(false);
   expect(orderScroll.props.style).toEqual({ flex: 1 });
+  const scrollOrders = (y: number) =>
+    orderScroll.props.onScroll({
+      nativeEvent: {
+        contentOffset: { y },
+        contentSize: { height: 500 },
+        layoutMeasurement: { height: 200 },
+      },
+    });
+  scrollOrders(100);
+  expect(onLoadMoreOrders).not.toHaveBeenCalled();
+  scrollOrders(250);
+  expect(onLoadMoreOrders).toHaveBeenCalledTimes(1);
   const actionTitles = () =>
     renderer.root.findAllByType(Button).map(button => button.props.title);
   expect(actionTitles()).toEqual(['Batal', 'Cari']);
@@ -146,6 +178,7 @@ it('membuka dropdown sekali ketuk dan memilih beberapa order dengan pencarian ak
   expect(guidance()).toBe(true);
 
   await act(async () => search.props.onChangeText(' beta '));
+  expect(onOrderSearchChange).toHaveBeenCalledWith(' beta ');
   expect(findButton(orders[0].label)).toBeUndefined();
   expect(findButton(orders[1].label)).toBeDefined();
 

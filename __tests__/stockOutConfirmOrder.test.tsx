@@ -69,6 +69,8 @@ it('keeps the summaries visible and expands order and missing part details indep
   await act(async () => section(0).props.onPress());
   expect(section(0).props.accessibilityState.expanded).toBe(true);
   expect(hasText('ORD-2')).toBe(true);
+  expect(hasText('Lot Quantity')).toBe(true);
+  expect(hasText('100')).toBe(true);
   expect(hasText('PART-2')).toBe(false);
 
   await act(async () => section(1).props.onPress());

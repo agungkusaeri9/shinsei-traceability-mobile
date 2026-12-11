@@ -1,6 +1,6 @@
 import httpClient from './httpClient';
 import { API_ENDPOINTS } from './api';
-import type { ApiResponse } from '../types';
+import type { ApiResponse, Pagination } from '../types';
 import type {
   CombinedOrderRequirements,
   FetchOrdersParams,
@@ -21,18 +21,24 @@ const unwrapOrderResponse = <T>(payload: any): T => {
 };
 
 /**
- * Fetch orders with optional filter parameters (returns summary list)
+ * Fetch a page of order summaries with optional filters.
  * @example fetchOrders({ status: 'created' })
  * @example fetchOrders({ status: 'submitted' })
  */
 export const fetchOrders = async (
   params?: FetchOrdersParams,
-): Promise<OrderSummary[]> => {
+): Promise<{ orders: OrderSummary[]; pagination?: Pagination }> => {
   const response = await httpClient.get<ApiResponse<OrderSummary[]>>(
     API_ENDPOINTS.ORDERS,
     { params },
   );
-  return unwrapOrderResponse<OrderSummary[]>(response.data.data);
+  if (response.data.status === false) {
+    throw new Error(response.data.message || 'Gagal memuat data Order');
+  }
+  return {
+    orders: unwrapOrderResponse<OrderSummary[]>(response.data.data),
+    pagination: response.data.pagination,
+  };
 };
 
 /**
