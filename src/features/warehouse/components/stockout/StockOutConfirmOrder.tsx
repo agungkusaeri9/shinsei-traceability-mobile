@@ -50,13 +50,9 @@ const StockOutConfirmOrder: React.FC<Props> = ({
 
       <StockOutCollapsibleSection
         title="Detail Lot"
-        summary={
-          new Set(orders.map(order => order.lotNumber)).size === 1
-            ? orders[0].lotNumber
-            : `${
-                new Set(orders.map(order => order.lotNumber)).size
-              } lot dipilih`
-        }
+        summary={`${
+          new Set(orders.map(order => order.lotNumber)).size
+        } lot dipilih · ${orders.length} order`}
         icon={<ClipboardList color={colors.orange} size={18} />}
         accent={colors.orange}
         initiallyExpanded={orders.length === 1}
