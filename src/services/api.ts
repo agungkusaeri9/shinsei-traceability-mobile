@@ -34,6 +34,7 @@ export const API_ENDPOINTS = {
 
   // STK
   STKS: '/stks',
+  REPRINT_STKS: '/Stks',
   STK_TIMELINES: '/Stks/timelines',
   CHECK_STK_LOCATION: '/stks/check-location',
 
@@ -62,6 +63,8 @@ export const API_ENDPOINTS = {
   ORDER_LOTS_SEARCH: '/OrderLots/search',
   MATERIAL_FEEDINGS: '/MaterialFeedings',
   MATERIAL_FEEDINGS_BY_ORDER_NUMBERS: '/MaterialFeedings/ByOrderNumbers',
+  PRINTER_CONFIG: '/Printer/config',
+  PRINTER_PART_ACCEPTANCE: '/printer/partacceptance',
   // QA & ASSY
   ASSY: '/assy',
   ASSY_FINISH: '/assy/finish',

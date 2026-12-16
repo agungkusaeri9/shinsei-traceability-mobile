@@ -5,6 +5,7 @@ import {
   ArrowUpFromLine,
   ClipboardCheck,
   PackageSearch,
+  Printer,
 } from 'lucide-react-native';
 
 import { colors } from '../../../theme';
@@ -143,6 +144,14 @@ const WarehouseDashboard: React.FC<Props> = ({
               color={colors.primary}
               icon={<PackageSearch color={colors.primary} size={22} />}
               onPress={() => navigateToCheckStk(navigation)}
+            />
+            <QuickActionCard
+              title="Reprint STK"
+              color={colors.purple}
+              icon={<Printer color={colors.purple} size={22} />}
+              onPress={() =>
+                navigateToWarehouseScreen(navigation, 'ReprintStk')
+              }
             />
           </View>
         </>

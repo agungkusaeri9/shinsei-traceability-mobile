@@ -128,6 +128,47 @@ export interface PartAcceptanceItem {
 
 export type PartAcceptanceResponse = ApiResponse<PartAcceptanceItem>;
 
+// Reprint STK
+
+export interface ReprintStkLocation {
+  id: number;
+  rack: string;
+  shelf: string;
+  bin: string;
+  position?: string | null;
+  description?: string | null;
+}
+
+export interface ReprintStkItem {
+  id: number;
+  stkNumber: string;
+  quantity: number;
+  status: string;
+  part: {
+    id: number;
+    inventoryCode: string;
+    partNumber: string;
+    partName?: string;
+    locations?: ReprintStkLocation[];
+  };
+}
+
+export interface PrinterConfig {
+  id: number;
+  ip: string;
+  areaId: number;
+  areaName: string;
+}
+
+export interface ReprintStkPayload {
+  ip: string;
+  pddm: string;
+  partNo: string;
+  qty: string;
+  rak: string;
+  stk: string;
+}
+
 // ─── Stock In ──────────────────────────────────────────────────────────────
 
 export interface StockInPayload {

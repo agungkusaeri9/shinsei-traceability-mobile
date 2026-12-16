@@ -16,6 +16,7 @@ import {
   Cpu,
   Clock,
   ClipboardCheck,
+  Printer,
 } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -194,6 +195,27 @@ const WarehouseScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <Text style={styles.actionTitle}>Stock Out</Text>
             <Text style={styles.actionDesc}>Proses keluar</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={[
+              styles.actionCard,
+              styles.secondaryActionCard,
+              { borderColor: `${colors.purple}30` },
+            ]}
+            onPress={() => navigation.navigate('ReprintStk')}
+          >
+            <View
+              style={[
+                styles.actionIconBadge,
+                { backgroundColor: `${colors.purple}20` },
+              ]}
+            >
+              <Printer color={colors.purple} size={28} />
+            </View>
+            <Text style={styles.actionTitle}>Reprint STK</Text>
+            <Text style={styles.actionDesc}>Cetak ulang label</Text>
           </TouchableOpacity>
         </View>
 

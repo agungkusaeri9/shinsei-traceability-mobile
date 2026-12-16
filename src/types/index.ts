@@ -88,6 +88,7 @@ export type WarehouseStackParamList = {
   WarehouseHome: undefined;
   Register: undefined;
   PartAcceptance: undefined;
+  ReprintStk: undefined;
   StockIn: { registeredData?: RegisteredPart } | undefined;
   StockOut: undefined;
 };
@@ -97,6 +98,7 @@ export type AreaStackParamList = {
   WarehouseDashboard: undefined;
   Register: undefined;
   PartAcceptance: undefined;
+  ReprintStk: undefined;
   StockIn: { registeredData?: RegisteredPart } | undefined;
   StockOut: undefined;
   SmtDashboard: undefined;

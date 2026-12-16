@@ -23,6 +23,7 @@ import WarehouseScreen from '../features/warehouse/screens/WarehouseScreen';
 import StockInScreen from '../features/warehouse/screens/StockInScreen';
 import StockOutScreen from '../features/warehouse/screens/StockOutScreen';
 import PartAcceptanceScreen from '../features/warehouse/screens/PartAcceptanceScreen';
+import ReprintStkScreen from '../features/warehouse/screens/ReprintStkScreen';
 import PartRegisterScreen from '../features/smt/screens/PartRegisterScreen';
 import PartChangingScreen from '../features/smt/screens/PartChangingScreen';
 import FinishScreen from '../features/smt/screens/FinishScreen';
@@ -69,6 +70,7 @@ function WarehouseNavigator() {
         name="PartAcceptance"
         component={PartAcceptanceScreen}
       />
+      <WarehouseStack.Screen name="ReprintStk" component={ReprintStkScreen} />
     </WarehouseStack.Navigator>
   );
 }
@@ -89,6 +91,7 @@ function AreaNavigator() {
         name="PartAcceptance"
         component={PartAcceptanceScreen}
       />
+      <AreaStack.Screen name="ReprintStk" component={ReprintStkScreen} />
       <AreaStack.Screen name="SmtDashboard" component={AreaSmtDashboard} />
       <AreaStack.Screen name="SmtHome" component={AreaSmtDashboard} />
       <AreaStack.Screen name="PartRegister" component={PartRegisterScreen} />
