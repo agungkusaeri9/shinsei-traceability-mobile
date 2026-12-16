@@ -13,6 +13,7 @@ import { SmtStackParamList } from '../../../types';
 import { colors, shadows } from '../../../theme';
 import SmtHeader from '../components/SmtHeader';
 import Button from '../../../components/Button';
+import Input from '../../../components/Input';
 import InlineDropdown from '../../warehouse/components/InlineDropdown';
 import InfoBanner from '../../warehouse/components/InfoBanner';
 import DetailRow from '../../../components/DetailRow';
@@ -32,6 +33,8 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
     selectedLotNumber,
     availableProducts,
     selectedProduct,
+    printCount,
+    printCountError,
     loadingOrderDetail,
     isSubmitting,
     isSuccess,
@@ -40,6 +43,7 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
     onRefresh,
     handleLotSelection,
     handleProductSelection,
+    handlePrintCountChange,
     handleSubmitFinish,
     handleReset,
   } = useSmtFinishFlow();
@@ -129,6 +133,17 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
                   ) : null}
                 </View>
 
+                <Input
+                  label="Print Count *"
+                  value={printCount}
+                  onChangeText={handlePrintCountChange}
+                  placeholder="Masukkan jumlah print"
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  error={printCountError}
+                  containerStyle={styles.printCountInput}
+                />
+
                 <Button
                   title="Submit Finish SMT"
                   onPress={handleSubmitFinish}
@@ -167,6 +182,10 @@ const styles = StyleSheet.create({
   submitBtn: {
     marginTop: 20,
     paddingVertical: 12,
+  },
+  printCountInput: {
+    marginTop: 16,
+    marginBottom: 0,
   },
 });
 

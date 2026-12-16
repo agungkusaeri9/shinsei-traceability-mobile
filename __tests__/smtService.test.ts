@@ -3,6 +3,7 @@ import {
   fetchOrderLotsByLotNumber,
   fetchOrderByLotAndProduct,
   fetchSmtProductById,
+  finishSmt,
 } from '../src/features/smt/services/smtService';
 
 jest.mock('../src/services/httpClient', () => ({
@@ -14,6 +15,7 @@ jest.mock('../src/services/httpClient', () => ({
 }));
 
 const mockSmt = jest.mocked(httpClient.get);
+const mockSmtPost = jest.mocked(httpClient.post);
 
 describe('smtService', () => {
   beforeEach(() => {
@@ -140,6 +142,29 @@ describe('smtService', () => {
 
       expect(response.data.parts[0].jetNumber).toBe(0);
       expect(httpClient.get).toHaveBeenCalledWith('/Products/10');
+    });
+  });
+
+  describe('finishSmt', () => {
+    it('should submit print count with the selected lot and product', async () => {
+      const payload = {
+        lotNumber: 'LOT-TEST-3',
+        model: 'DENSO-4600-B-L5',
+        customer: 'PT. TOYO DENSO INDONESIA',
+        printCount: 25,
+      };
+      mockSmtPost.mockResolvedValueOnce({
+        data: {
+          status: true,
+          message: 'Success',
+          data: [],
+        },
+      });
+
+      const response = await finishSmt(payload);
+
+      expect(response.status).toBe(true);
+      expect(httpClient.post).toHaveBeenCalledWith('/smts/finish', payload);
     });
   });
 });

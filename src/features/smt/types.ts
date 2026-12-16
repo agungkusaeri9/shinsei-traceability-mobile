@@ -138,6 +138,7 @@ export interface SmtFinishPayload {
   lotNumber: string;
   model: string;
   customer: string;
+  printCount: number;
 }
 
 export interface SmtFinishDataItem {

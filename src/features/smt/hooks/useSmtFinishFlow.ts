@@ -17,6 +17,8 @@ export const useSmtFinishFlow = () => {
   const [selectedLotNumber, setSelectedLotNumber] = useState<string | null>(null);
   const [availableProducts, setAvailableProducts] = useState<OrderLotProduct[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<OrderLotProduct | null>(null);
+  const [printCount, setPrintCount] = useState('');
+  const [printCountError, setPrintCountError] = useState<string | undefined>();
   const [loadingOrderDetail, setLoadingOrderDetail] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -74,6 +76,8 @@ export const useSmtFinishFlow = () => {
     setSelectedLotNumber(null);
     setAvailableProducts([]);
     setSelectedProduct(null);
+    setPrintCount('');
+    setPrintCountError(undefined);
   }, []);
 
   const handleSelectLot = useCallback(
@@ -86,6 +90,8 @@ export const useSmtFinishFlow = () => {
       setSelectedLotNumber(lotNumber);
       setAvailableProducts([]);
       setSelectedProduct(null);
+      setPrintCount('');
+      setPrintCountError(undefined);
       setLoadingOrderDetail(true);
       try {
         const response = await fetchOrderLotsByLotNumber(lotNumber);
@@ -126,12 +132,30 @@ export const useSmtFinishFlow = () => {
     [availableProducts],
   );
 
+  const handlePrintCountChange = useCallback((value: string) => {
+    setPrintCount(value.replace(/\D/g, ''));
+    setPrintCountError(undefined);
+  }, []);
+
   const handleSubmitFinish = useCallback(async () => {
     if (submitBusyRef.current) {
       return;
     }
     if (!selectedLotNumber || !selectedProduct) {
       showError('Pilih Lot Number terlebih dahulu');
+      return;
+    }
+
+    if (!printCount.trim()) {
+      setPrintCountError('Print Count wajib diisi');
+      showError('Print Count wajib diisi');
+      return;
+    }
+
+    const parsedPrintCount = Number(printCount);
+    if (!Number.isSafeInteger(parsedPrintCount) || parsedPrintCount < 1) {
+      setPrintCountError('Print Count minimal 1');
+      showError('Print Count tidak valid');
       return;
     }
 
@@ -142,6 +166,7 @@ export const useSmtFinishFlow = () => {
         lotNumber: selectedLotNumber,
         model: selectedProduct.name || '',
         customer: selectedProduct.customerName || '',
+        printCount: parsedPrintCount,
       });
       showSuccess(`Finish SMT Lot ${selectedLotNumber} berhasil`, 'SMT Finish');
       setIsSuccess(true);
@@ -151,7 +176,7 @@ export const useSmtFinishFlow = () => {
       submitBusyRef.current = false;
       setIsSubmitting(false);
     }
-  }, [selectedLotNumber, selectedProduct]);
+  }, [printCount, selectedLotNumber, selectedProduct]);
 
   const handleReset = useCallback(() => {
     setIsSuccess(false);
@@ -165,6 +190,8 @@ export const useSmtFinishFlow = () => {
     selectedLotNumber,
     availableProducts,
     selectedProduct,
+    printCount,
+    printCountError,
     loadingOrderDetail,
     isSubmitting,
     isSuccess,
@@ -173,6 +200,7 @@ export const useSmtFinishFlow = () => {
     onRefresh,
     handleLotSelection,
     handleProductSelection,
+    handlePrintCountChange,
     handleSubmitFinish,
     handleReset,
   };
