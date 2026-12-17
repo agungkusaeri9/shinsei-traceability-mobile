@@ -1,22 +1,32 @@
+import axios from 'axios';
 import { APP_VERSION } from '../config/appVersion';
+import type { PingResult } from '../types';
+import { formatUrl } from '../utils/baseUrl';
+import { getOtaBaseUrl } from '../utils/otaUrl';
 
-export const GITHUB_REPO_OWNER = 'agungkusaeri9';
-export const GITHUB_REPO_NAME = 'shinsei-traceability-mobile';
-export const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/latest`;
-
-type GitHubReleaseAsset = {
-  name?: string;
-  browser_download_url?: string;
-  size?: number;
+type OtaHealthResponse = {
+  repo?: string;
+  total_releases?: number;
+  latest?: {
+    tag_name?: string;
+    version?: string;
+  };
 };
 
-type GitHubReleaseResponse = {
+type OtaCheckUpdateResponse = {
+  has_update?: boolean;
+  current_version?: string;
+  latest_version?: string;
   tag_name?: string;
   name?: string;
-  body?: string;
-  html_url?: string;
+  notes?: string;
   published_at?: string;
-  assets?: GitHubReleaseAsset[];
+  apk_file?: string;
+  apk_size?: number;
+  apk_sha256?: string;
+  download_path?: string;
+  download_url?: string;
+  message?: string;
 };
 
 export interface AppUpdateInfo {
@@ -31,6 +41,38 @@ export interface AppUpdateInfo {
   apkFileName: string | null;
   apkSizeBytes: number | null;
   releaseUrl: string;
+}
+
+type OtaReleaseItemRaw = {
+  version?: string;
+  tag_name?: string;
+  name?: string;
+  notes?: string;
+  published_at?: string;
+  prerelease?: boolean;
+  apk_file?: string;
+  apk_size?: number;
+  download_url?: string;
+};
+
+type OtaReleasesListResponse = {
+  total?: number;
+  releases?: OtaReleaseItemRaw[];
+};
+
+export interface ReleaseHistoryItem {
+  version: string;
+  tagName: string;
+  name: string;
+  notes: string;
+  publishedAt: string | null;
+  prerelease: boolean;
+  apkFileName: string | null;
+  apkSizeBytes: number | null;
+  apkDownloadUrl: string | null;
+  isLatest: boolean;
+  isCurrent: boolean;
+  isNewer: boolean;
 }
 
 export function normalizeVersion(rawVersion: string): string {
@@ -124,71 +166,228 @@ export function formatApkSize(bytes: number | null): string {
   return `${megabytes.toFixed(1)} MB`;
 }
 
-export async function checkForAppUpdate(
-  currentVersion: string = APP_VERSION,
-): Promise<AppUpdateInfo> {
+export async function testOtaConnectionService(rawUrl: string): Promise<PingResult> {
+  const formattedUrl = formatUrl(rawUrl);
+  if (!formattedUrl) {
+    return { success: false, message: 'Format Base URL OTA tidak valid' };
+  }
+
+  try {
+    const response = await axios.get<OtaHealthResponse>(
+      `${formattedUrl}/ping`,
+      {
+        timeout: 7000,
+        headers: {
+          'Cache-Control': 'no-cache',
+          Accept: 'application/json',
+        },
+      },
+    );
+
+    if (response.status >= 200 && response.status < 300) {
+      const total = response.data?.total_releases;
+      const latestTag = response.data?.latest?.tag_name;
+      if (typeof total === 'number') {
+        const latestInfo = latestTag ? `, terbaru ${latestTag}` : '';
+        return {
+          success: true,
+          message: `Server OTA terhubung (${total} rilis${latestInfo})`,
+        };
+      }
+      return { success: true, message: 'Server OTA merespon (200 OK)' };
+    }
+
+    return {
+      success: false,
+      message: `Server OTA merespon status ${response.status}`,
+    };
+  } catch (error: any) {
+    let errorMsg = error?.message || 'Gagal terhubung ke server OTA';
+    if (error?.code === 'ECONNABORTED') {
+      errorMsg = 'Timeout: Server OTA tidak merespon dalam 7 detik';
+    } else if (error?.response?.status) {
+      errorMsg = `HTTP Error ${error.response.status}`;
+    } else if (error?.message?.includes('Network Error')) {
+      errorMsg = 'Network Error: Cek koneksi Wi-Fi / alamat server OTA';
+    }
+    return { success: false, message: errorMsg };
+  }
+}
+
+function buildApkDownloadUrl(
+  otaBaseUrl: string,
+  downloadPath?: string,
+  downloadUrl?: string,
+): string | null {
+  const cleanPath = (downloadPath ?? '').trim();
+  if (cleanPath) {
+    const normalizedPath = cleanPath.startsWith('/')
+      ? cleanPath
+      : `/${cleanPath}`;
+    return `${otaBaseUrl}${normalizedPath}`;
+  }
+
+  const cleanUrl = (downloadUrl ?? '').trim();
+  return cleanUrl || null;
+}
+
+async function resolveOtaBaseUrl(explicitOtaBaseUrl?: string): Promise<string> {
+  const otaBaseUrl = explicitOtaBaseUrl
+    ? formatUrl(explicitOtaBaseUrl)
+    : await getOtaBaseUrl();
+
+  if (!otaBaseUrl) {
+    throw new Error(
+      'Base URL server OTA belum diatur. Silakan atur di Pengaturan > Base URL Server OTA.',
+    );
+  }
+  return otaBaseUrl;
+}
+
+async function fetchOtaJson<T>(
+  url: string,
+  notFoundMessage: string,
+  httpErrorPrefix: string,
+): Promise<T> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   let response: Response;
   try {
-    response = await fetch(GITHUB_LATEST_RELEASE_API, {
+    response = await fetch(url, {
       method: 'GET',
       headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
       },
       signal: controller.signal,
     });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('Waktu pengecekan pembaruan habis. Periksa koneksi internet.');
+      throw new Error(
+        'Waktu koneksi ke server OTA habis. Periksa koneksi jaringan.',
+      );
     }
-    throw new Error('Gagal terhubung ke GitHub. Periksa koneksi internet Anda.');
+    throw new Error(
+      'Gagal terhubung ke server OTA. Periksa koneksi Wi-Fi atau Base URL OTA.',
+    );
   } finally {
     clearTimeout(timeoutId);
   }
 
   if (response.status === 404) {
-    throw new Error('Belum ada release yang tersedia di GitHub.');
-  }
-  if (response.status === 403 || response.status === 429) {
-    throw new Error('Batas akses GitHub API tercapai. Coba lagi beberapa saat lagi.');
+    throw new Error(notFoundMessage);
   }
   if (!response.ok) {
-    throw new Error(`Gagal mengecek pembaruan (HTTP ${response.status}).`);
+    throw new Error(`${httpErrorPrefix} (HTTP ${response.status}).`);
   }
 
-  const data = (await response.json()) as GitHubReleaseResponse;
-  const latestTag = (data.tag_name ?? '').trim();
-  if (!latestTag) {
-    throw new Error('Data tag release GitHub tidak ditemukan.');
-  }
+  return (await response.json()) as T;
+}
 
+export async function checkForAppUpdate(
+  currentVersion: string = APP_VERSION,
+  explicitOtaBaseUrl?: string,
+): Promise<AppUpdateInfo> {
+  const otaBaseUrl = await resolveOtaBaseUrl(explicitOtaBaseUrl);
   const normalizedCurrent = normalizeVersion(currentVersion);
-  const latestVersion = normalizeVersion(latestTag);
-  const apkAsset =
-    data.assets?.find(
-      asset =>
-        typeof asset.name === 'string' &&
-        asset.name.toLowerCase().endsWith('.apk') &&
-        typeof asset.browser_download_url === 'string',
-    ) ?? null;
+  const checkUrl = `${otaBaseUrl}/api/check-update?version=${encodeURIComponent(
+    normalizedCurrent,
+  )}`;
+
+  const data = await fetchOtaJson<OtaCheckUpdateResponse>(
+    checkUrl,
+    'Endpoint cek pembaruan tidak ditemukan di server OTA (404).',
+    'Gagal mengecek pembaruan dari server OTA',
+  );
+  const latestTag =
+    (data.tag_name ?? '').trim() ||
+    (data.latest_version ? `v${normalizeVersion(data.latest_version)}` : '');
+  const latestVersion = normalizeVersion(
+    data.latest_version ?? latestTag ?? normalizedCurrent,
+  );
+
+  const apkDownloadUrl = buildApkDownloadUrl(
+    otaBaseUrl,
+    data.download_path,
+    data.download_url,
+  );
+
+  const hasUpdate = Boolean(data.has_update) && (
+    !latestTag || isUpdateAvailable(normalizedCurrent, latestTag)
+  );
 
   return {
-    hasUpdate: isUpdateAvailable(normalizedCurrent, latestTag),
+    hasUpdate,
     currentVersion: normalizedCurrent,
     latestVersion,
-    latestTag,
-    releaseName: data.name?.trim() || latestTag,
-    releaseNotes: data.body?.trim() || '',
+    latestTag: latestTag || `v${latestVersion}`,
+    releaseName: data.name?.trim() || latestTag || `v${latestVersion}`,
+    releaseNotes: data.notes?.trim() || '',
     publishedAt: data.published_at ?? null,
-    apkDownloadUrl: apkAsset?.browser_download_url ?? null,
+    apkDownloadUrl: hasUpdate ? apkDownloadUrl : null,
     apkFileName:
-      apkAsset?.name ?? `shinsei-traceability-${latestTag}.apk`,
-    apkSizeBytes: typeof apkAsset?.size === 'number' ? apkAsset.size : null,
-    releaseUrl:
-      data.html_url ??
-      `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/tag/${latestTag}`,
+      data.apk_file?.trim() ||
+      `shinsei-traceability-${latestTag || `v${latestVersion}`}.apk`,
+    apkSizeBytes: typeof data.apk_size === 'number' ? data.apk_size : null,
+    releaseUrl: apkDownloadUrl ?? otaBaseUrl,
+  };
+}
+
+export async function fetchReleaseHistory(
+  currentVersion: string = APP_VERSION,
+  explicitOtaBaseUrl?: string,
+): Promise<ReleaseHistoryItem[]> {
+  const otaBaseUrl = await resolveOtaBaseUrl(explicitOtaBaseUrl);
+  const data = await fetchOtaJson<OtaReleasesListResponse>(
+    `${otaBaseUrl}/api/releases`,
+    'Endpoint history rilis tidak ditemukan di server OTA (404).',
+    'Gagal memuat daftar versi dari server OTA',
+  );
+  const rawList = Array.isArray(data.releases) ? data.releases : [];
+  const normalizedCurrent = normalizeVersion(currentVersion);
+
+  return rawList.map((item, index) => {
+    const tagName =
+      (item.tag_name ?? '').trim() ||
+      (item.version ? `v${normalizeVersion(item.version)}` : '');
+    const version = normalizeVersion(item.version ?? tagName);
+    const apkDownloadUrl = buildApkDownloadUrl(otaBaseUrl, item.download_url);
+
+    return {
+      version,
+      tagName: tagName || `v${version}`,
+      name: item.name?.trim() || tagName || `v${version}`,
+      notes: item.notes?.trim() || '',
+      publishedAt: item.published_at ?? null,
+      prerelease: Boolean(item.prerelease),
+      apkFileName: item.apk_file?.trim() || null,
+      apkSizeBytes: typeof item.apk_size === 'number' ? item.apk_size : null,
+      apkDownloadUrl,
+      isLatest: index === 0,
+      isCurrent: Boolean(version) && compareVersions(normalizedCurrent, version) === 0,
+      isNewer: Boolean(version) && isUpdateAvailable(normalizedCurrent, tagName || version),
+    };
+  });
+}
+
+export function releaseItemToUpdateInfo(
+  item: ReleaseHistoryItem,
+  currentVersion: string = APP_VERSION,
+): AppUpdateInfo {
+  const normalizedCurrent = normalizeVersion(currentVersion);
+  return {
+    hasUpdate: item.isNewer,
+    currentVersion: normalizedCurrent,
+    latestVersion: item.version,
+    latestTag: item.tagName,
+    releaseName: item.name,
+    releaseNotes: item.notes,
+    publishedAt: item.publishedAt,
+    apkDownloadUrl: item.apkDownloadUrl,
+    apkFileName:
+      item.apkFileName ?? `shinsei-traceability-${item.tagName}.apk`,
+    apkSizeBytes: item.apkSizeBytes,
+    releaseUrl: item.apkDownloadUrl ?? '',
   };
 }

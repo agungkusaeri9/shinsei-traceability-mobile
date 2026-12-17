@@ -60,30 +60,56 @@ class AppUpdaterModule(
   }
 
   @ReactMethod
+  fun hasDownloadedApk(fileName: String, expectedSizeBytes: Double, promise: Promise) {
+    try {
+      val safeName = sanitizeApkName(fileName)
+      val targetFile = File(File(reactApplicationContext.cacheDir, "updates"), safeName)
+      if (!targetFile.exists() || !targetFile.isFile || targetFile.length() <= 0L) {
+        promise.resolve(false)
+        return
+      }
+      val expected = expectedSizeBytes.toLong()
+      if (expected > 0L && targetFile.length() != expected) {
+        promise.resolve(false)
+        return
+      }
+      promise.resolve(true)
+    } catch (_: Throwable) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun installDownloadedApk(fileName: String, promise: Promise) {
+    if (!ensureInstallPermission(promise)) {
+      return
+    }
+    try {
+      val safeName = sanitizeApkName(fileName)
+      val targetFile = File(File(reactApplicationContext.cacheDir, "updates"), safeName)
+      if (!targetFile.exists() || !targetFile.isFile || targetFile.length() <= 0L) {
+        promise.reject("APP_UPDATER_CACHE_MISS", "File APK belum tersedia di cache")
+        return
+      }
+      launchApkInstaller(targetFile)
+      promise.resolve(true)
+    } catch (error: Throwable) {
+      promise.reject(
+        "APP_UPDATER_INSTALL_ERROR",
+        error.message ?: "Gagal membuka installer APK",
+        error,
+      )
+    }
+  }
+
+  @ReactMethod
   fun downloadAndInstall(url: String, fileName: String, promise: Promise) {
     if (url.isBlank()) {
       promise.reject("APP_UPDATER_INVALID_URL", "URL download APK tidak valid")
       return
     }
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-      !reactApplicationContext.packageManager.canRequestPackageInstalls()
-    ) {
-      try {
-        val intent = Intent(
-          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-          Uri.parse("package:${reactApplicationContext.packageName}"),
-        ).apply {
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        reactApplicationContext.startActivity(intent)
-      } catch (_: Throwable) {
-        // Ignore if settings screen cannot be launched; still notify JS to guide user.
-      }
-      promise.reject(
-        "INSTALL_PERMISSION_REQUIRED",
-        "Aktifkan izin 'Install unknown apps' untuk aplikasi ini, lalu tekan Update lagi.",
-      )
+    if (!ensureInstallPermission(promise)) {
       return
     }
 
@@ -98,18 +124,29 @@ class AppUpdaterModule(
         val updatesDir = File(reactApplicationContext.cacheDir, "updates").apply {
           if (!exists()) {
             mkdirs()
-          } else {
-            listFiles()?.forEach { it.delete() }
           }
         }
 
-        val safeName = fileName
-          .ifBlank { "app-update.apk" }
-          .replace(Regex("[^A-Za-z0-9._-]"), "_")
-          .let { if (it.endsWith(".apk", ignoreCase = true)) it else "$it.apk" }
-
+        val safeName = sanitizeApkName(fileName)
         val partFile = File(updatesDir, "$safeName.part")
         val targetFile = File(updatesDir, safeName)
+
+        // Remove stale files from other versions or incomplete .part files, keeping targetFile intact.
+        updatesDir.listFiles()?.forEach { existing ->
+          if (existing.name != safeName) {
+            existing.delete()
+          }
+        }
+
+        if (targetFile.exists() && targetFile.isFile && targetFile.length() > 0L) {
+          val remoteSize = fetchRemoteContentLength(url)
+          if (remoteSize <= 0L || remoteSize == targetFile.length()) {
+            emitProgress(targetFile.length(), targetFile.length(), 100)
+            launchApkInstaller(targetFile)
+            promise.resolve(true)
+            return@execute
+          }
+        }
 
         connection = openConnectionWithRedirects(url)
         val statusCode = connection.responseCode
@@ -159,19 +196,7 @@ class AppUpdaterModule(
         }
 
         emitProgress(downloadedBytes, if (totalBytes > 0) totalBytes else downloadedBytes, 100)
-
-        val apkUri = FileProvider.getUriForFile(
-          reactApplicationContext,
-          "${reactApplicationContext.packageName}.fileprovider",
-          targetFile,
-        )
-
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-          setDataAndType(apkUri, "application/vnd.android.package-archive")
-          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        reactApplicationContext.startActivity(installIntent)
+        launchApkInstaller(targetFile)
         promise.resolve(true)
       } catch (error: Throwable) {
         promise.reject(
@@ -186,10 +211,71 @@ class AppUpdaterModule(
     }
   }
 
-  private fun openConnectionWithRedirects(initialUrl: String): HttpURLConnection {
+  private fun sanitizeApkName(fileName: String): String =
+    fileName
+      .ifBlank { "app-update.apk" }
+      .replace(Regex("[^A-Za-z0-9._-]"), "_")
+      .let { if (it.endsWith(".apk", ignoreCase = true)) it else "$it.apk" }
+
+  private fun ensureInstallPermission(promise: Promise): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      !reactApplicationContext.packageManager.canRequestPackageInstalls()
+    ) {
+      try {
+        val intent = Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:${reactApplicationContext.packageName}"),
+        ).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactApplicationContext.startActivity(intent)
+      } catch (_: Throwable) {
+        // Ignore if settings screen cannot be launched; still notify JS to guide user.
+      }
+      promise.reject(
+        "INSTALL_PERMISSION_REQUIRED",
+        "Aktifkan izin 'Install unknown apps' untuk aplikasi ini, lalu tekan Update lagi.",
+      )
+      return false
+    }
+    return true
+  }
+
+  private fun launchApkInstaller(targetFile: File) {
+    val apkUri = FileProvider.getUriForFile(
+      reactApplicationContext,
+      "${reactApplicationContext.packageName}.fileprovider",
+      targetFile,
+    )
+
+    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+      setDataAndType(apkUri, "application/vnd.android.package-archive")
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    reactApplicationContext.startActivity(installIntent)
+  }
+
+  private fun fetchRemoteContentLength(url: String): Long {
+    var conn: HttpURLConnection? = null
+    return try {
+      conn = openConnectionWithRedirects(url, method = "HEAD")
+      if (conn.responseCode in 200..299) conn.contentLengthLong else -1L
+    } catch (_: Throwable) {
+      -1L
+    } finally {
+      conn?.disconnect()
+    }
+  }
+
+  private fun openConnectionWithRedirects(
+    initialUrl: String,
+    method: String = "GET",
+  ): HttpURLConnection {
     var currentUrl = initialUrl
     repeat(MAX_REDIRECTS) {
       val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+        requestMethod = method
         instanceFollowRedirects = false
         connectTimeout = 15_000
         readTimeout = 30_000

@@ -1,10 +1,25 @@
+import axios from 'axios';
 import {
   checkForAppUpdate,
   compareVersions,
+  fetchReleaseHistory,
   formatApkSize,
   isUpdateAvailable,
   normalizeVersion,
+  testOtaConnectionService,
 } from '../src/services/appUpdateService';
+import { getOtaBaseUrl } from '../src/utils/otaUrl';
+
+jest.mock('axios');
+jest.mock('../src/utils/otaUrl', () => ({
+  getOtaBaseUrl: jest.fn(),
+  setOtaBaseUrl: jest.fn(),
+}));
+
+const mockedAxios = axios as jest.Mocked<typeof axios>;
+const mockedGetOtaBaseUrl = getOtaBaseUrl as jest.MockedFunction<
+  typeof getOtaBaseUrl
+>;
 
 describe('appUpdateService', () => {
   const originalFetch = globalThis.fetch;
@@ -12,6 +27,7 @@ describe('appUpdateService', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
+    jest.clearAllMocks();
   });
 
   describe('normalizeVersion', () => {
@@ -55,78 +71,172 @@ describe('appUpdateService', () => {
     });
   });
 
+  describe('testOtaConnectionService', () => {
+    it('pings /ping on OTA server and reports release count', async () => {
+      mockedAxios.get.mockResolvedValueOnce({
+        status: 200,
+        data: {
+          status: true,
+          message: 'pong',
+          total_releases: 7,
+          latest: { tag_name: 'v1.4.10' },
+        },
+      });
+
+      const result = await testOtaConnectionService('192.168.1.50:5050');
+
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        'http://192.168.1.50:5050/ping',
+        expect.any(Object),
+      );
+      expect(result.success).toBe(true);
+      expect(result.message).toContain('7 rilis');
+      expect(result.message).toContain('v1.4.10');
+    });
+  });
+
   describe('checkForAppUpdate', () => {
-    it('returns hasUpdate=true and APK asset when latest release is newer', async () => {
+    it('throws helpful error when OTA Base URL is not configured', async () => {
+      mockedGetOtaBaseUrl.mockResolvedValueOnce('');
+
+      await expect(checkForAppUpdate('1.4.10')).rejects.toThrow(
+        'Base URL server OTA belum diatur',
+      );
+    });
+
+    it('queries /api/check-update on OTA server and builds APK download URL from download_path', async () => {
+      mockedGetOtaBaseUrl.mockResolvedValueOnce('http://192.168.1.50:8090');
+
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({
-          tag_name: 'v2.2.0',
-          name: 'Release v2.2.0',
-          body: '- Added auto updater',
-          html_url:
-            'https://github.com/agungkusaeri9/shinsei-traceability-mobile/releases/tag/v2.2.0',
-          published_at: '2026-12-10T03:00:00Z',
-          assets: [
+          has_update: true,
+          current_version: '1.4.10',
+          latest_version: '1.5.0',
+          tag_name: 'v1.5.0',
+          name: 'Release v1.5.0',
+          notes: '- Added OTA server support',
+          published_at: '2026-12-17T03:00:00Z',
+          apk_file: 'shinsei-traceability-v1.5.0.apk',
+          apk_size: 28186214,
+          download_path: '/releases/v1.5.0/shinsei-traceability-v1.5.0.apk',
+          download_url:
+            'http://192.168.1.50:8090/releases/v1.5.0/shinsei-traceability-v1.5.0.apk',
+        }),
+      }) as unknown as typeof fetch;
+
+      const result = await checkForAppUpdate('1.4.10');
+
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        'http://192.168.1.50:8090/api/check-update?version=1.4.10',
+        expect.any(Object),
+      );
+      expect(result.hasUpdate).toBe(true);
+      expect(result.currentVersion).toBe('1.4.10');
+      expect(result.latestVersion).toBe('1.5.0');
+      expect(result.latestTag).toBe('v1.5.0');
+      expect(result.apkFileName).toBe('shinsei-traceability-v1.5.0.apk');
+      expect(result.apkDownloadUrl).toBe(
+        'http://192.168.1.50:8090/releases/v1.5.0/shinsei-traceability-v1.5.0.apk',
+      );
+      expect(result.apkSizeBytes).toBe(28186214);
+    });
+
+    it('returns hasUpdate=false when OTA server reports up-to-date', async () => {
+      mockedGetOtaBaseUrl.mockResolvedValueOnce('http://192.168.1.50:8090');
+
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          has_update: false,
+          current_version: '1.5.0',
+          latest_version: '1.5.0',
+          tag_name: 'v1.5.0',
+        }),
+      }) as unknown as typeof fetch;
+
+      const result = await checkForAppUpdate('1.5.0');
+      expect(result.hasUpdate).toBe(false);
+      expect(result.apkDownloadUrl).toBeNull();
+    });
+
+    it('throws friendly error when OTA server returns 404 or 500', async () => {
+      mockedGetOtaBaseUrl.mockResolvedValue('http://192.168.1.50:8090');
+
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+      }) as unknown as typeof fetch;
+      await expect(checkForAppUpdate('1.4.10')).rejects.toThrow(
+        'Endpoint cek pembaruan tidak ditemukan di server OTA (404).',
+      );
+
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+      }) as unknown as typeof fetch;
+      await expect(checkForAppUpdate('1.4.10')).rejects.toThrow(
+        'Gagal mengecek pembaruan dari server OTA (HTTP 500).',
+      );
+    });
+  });
+
+  describe('fetchReleaseHistory', () => {
+    it('loads /api/releases from OTA server and flags latest/current/newer versions', async () => {
+      mockedGetOtaBaseUrl.mockResolvedValueOnce('http://192.168.1.50:5050');
+
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          total: 2,
+          releases: [
             {
-              name: 'version.json',
-              browser_download_url: 'https://example.com/version.json',
-              size: 150,
+              version: '1.5.0',
+              tag_name: 'v1.5.0',
+              name: 'Release v1.5.0',
+              notes: 'Fitur OTA',
+              published_at: '2026-12-17T02:00:00Z',
+              apk_file: 'app-v1.5.0.apk',
+              apk_size: 28000000,
+              download_url: '/releases/v1.5.0/app-v1.5.0.apk',
             },
             {
-              name: 'shinsei-traceability-v2.2.0.apk',
-              browser_download_url:
-                'https://example.com/shinsei-traceability-v2.2.0.apk',
-              size: 44040192,
+              version: '1.4.10',
+              tag_name: 'v1.4.10',
+              name: 'Release v1.4.10',
+              notes: 'Versi awal',
+              published_at: '2026-12-16T02:00:00Z',
+              apk_file: 'app-v1.4.10.apk',
+              apk_size: 27000000,
+              download_url: '/releases/v1.4.10/app-v1.4.10.apk',
             },
           ],
         }),
       }) as unknown as typeof fetch;
 
-      const result = await checkForAppUpdate('2.1.0');
+      const items = await fetchReleaseHistory('1.4.10');
 
-      expect(result.hasUpdate).toBe(true);
-      expect(result.currentVersion).toBe('2.1.0');
-      expect(result.latestVersion).toBe('2.2.0');
-      expect(result.latestTag).toBe('v2.2.0');
-      expect(result.apkFileName).toBe('shinsei-traceability-v2.2.0.apk');
-      expect(result.apkDownloadUrl).toBe(
-        'https://example.com/shinsei-traceability-v2.2.0.apk',
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        'http://192.168.1.50:5050/api/releases',
+        expect.any(Object),
       );
-      expect(result.apkSizeBytes).toBe(44040192);
-    });
-
-    it('returns hasUpdate=false when current version matches latest release', async () => {
-      globalThis.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          tag_name: 'v2.1.0',
-          assets: [],
-        }),
-      }) as unknown as typeof fetch;
-
-      const result = await checkForAppUpdate('2.1.0');
-      expect(result.hasUpdate).toBe(false);
-      expect(result.apkDownloadUrl).toBeNull();
-    });
-
-    it('throws friendly error on 404 and rate limit', async () => {
-      globalThis.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 404,
-      }) as unknown as typeof fetch;
-      await expect(checkForAppUpdate('2.1.0')).rejects.toThrow(
-        'Belum ada release yang tersedia di GitHub.',
-      );
-
-      globalThis.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 403,
-      }) as unknown as typeof fetch;
-      await expect(checkForAppUpdate('2.1.0')).rejects.toThrow(
-        'Batas akses GitHub API tercapai',
-      );
+      expect(items).toHaveLength(2);
+      expect(items[0]).toMatchObject({
+        tagName: 'v1.5.0',
+        isLatest: true,
+        isCurrent: false,
+        isNewer: true,
+        apkDownloadUrl: 'http://192.168.1.50:5050/releases/v1.5.0/app-v1.5.0.apk',
+      });
+      expect(items[1]).toMatchObject({
+        tagName: 'v1.4.10',
+        isLatest: false,
+        isCurrent: true,
+        isNewer: false,
+      });
     });
   });
 });

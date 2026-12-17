@@ -33,29 +33,25 @@ function RootNavigator() {
   );
 }
 
-const toastConfig = {
-  success: (props: any) => (
-    <BaseToast
-      {...props}
-      style={styles.toastSuccess}
-      contentContainerStyle={styles.toastContent}
-      text1Style={styles.toastTitle}
-      text2Style={styles.toastText}
-      text1NumberOfLines={2}
-      text2NumberOfLines={0}
-    />
-  ),
-  error: (props: any) => (
-    <BaseToast
-      {...props}
-      style={styles.toastError}
-      contentContainerStyle={styles.toastContent}
-      text1Style={styles.toastTitle}
-      text2Style={styles.toastText}
-      text1NumberOfLines={2}
-      text2NumberOfLines={0}
-    />
-  ),
+type ToastVariant = 'toastSuccess' | 'toastError' | 'toastWarning' | 'toastInfo';
+
+const renderToast = (variant: ToastVariant) => (props: any) => (
+  <BaseToast
+    {...props}
+    style={[styles.toastBase, styles[variant]]}
+    contentContainerStyle={styles.toastContent}
+    text1Style={styles.toastTitle}
+    text2Style={styles.toastText}
+    text1NumberOfLines={2}
+    text2NumberOfLines={0}
+  />
+);
+
+export const toastConfig = {
+  success: renderToast('toastSuccess'),
+  error: renderToast('toastError'),
+  warning: renderToast('toastWarning'),
+  info: renderToast('toastInfo'),
 };
 
 function App(): React.JSX.Element {
@@ -78,14 +74,13 @@ function App(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  toastSuccess: {
+  toastBase: {
     width: '92%',
     maxWidth: 420,
     height: 'auto',
     minHeight: 60,
     borderLeftWidth: 0,
     borderRadius: 12,
-    backgroundColor: '#22C55E',
     paddingVertical: 6,
     shadowColor: '#000',
     shadowOffset: {
@@ -96,23 +91,17 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
+  toastSuccess: {
+    backgroundColor: '#22C55E',
+  },
   toastError: {
-    width: '92%',
-    maxWidth: 420,
-    height: 'auto',
-    minHeight: 60,
-    borderLeftWidth: 0,
-    borderRadius: 12,
     backgroundColor: '#EF4444',
-    paddingVertical: 6,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+  },
+  toastWarning: {
+    backgroundColor: '#F59E0B',
+  },
+  toastInfo: {
+    backgroundColor: '#2563EB',
   },
 
   toastContent: {

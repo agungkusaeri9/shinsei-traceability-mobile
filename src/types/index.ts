@@ -125,6 +125,8 @@ export type ProfileStackParamList = {
   AccountDetail: undefined;
   Settings: undefined;
   ChangeIPAddress: undefined;
+  OtaSettings: undefined;
+  UpdateHistory: undefined;
 };
 
 export type SmtStackParamList = {

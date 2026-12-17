@@ -47,6 +47,8 @@ import SmtHomeScreen from '../features/smt/screens/SmtHomeScreen';
 import DeliveryScreen from '../features/delivery/screens/DeliveryScreen';
 import SettingsScreen from '../features/auth/screens/SettingsScreen';
 import SettingsHomeScreen from '../features/profile/screens/SettingsHomeScreen';
+import OtaSettingsScreen from '../features/profile/screens/OtaSettingsScreen';
+import UpdateHistoryScreen from '../features/profile/screens/UpdateHistoryScreen';
 import { getRoleAccess } from './roleAccess';
 
 const Tab = createBottomTabNavigator<AppTabParamList>();
@@ -194,6 +196,24 @@ function ProfileNavigator() {
         component={SettingsScreen}
         options={{
           title: 'Change IP Address',
+          headerShown: true,
+          headerBackTitle: 'Kembali',
+        }}
+      />
+      <ProfileStack.Screen
+        name="OtaSettings"
+        component={OtaSettingsScreen}
+        options={{
+          title: 'Server OTA',
+          headerShown: true,
+          headerBackTitle: 'Kembali',
+        }}
+      />
+      <ProfileStack.Screen
+        name="UpdateHistory"
+        component={UpdateHistoryScreen}
+        options={{
+          title: 'History Pembaruan',
           headerShown: true,
           headerBackTitle: 'Kembali',
         }}

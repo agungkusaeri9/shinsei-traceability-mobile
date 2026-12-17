@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -6,30 +6,40 @@ import {
   ScrollView,
   StatusBar,
   TouchableOpacity,
-  ActivityIndicator,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ProfileStackParamList } from '../../../types';
-import { Globe, RefreshCw } from 'lucide-react-native';
+import { Globe, History, Server } from 'lucide-react-native';
 import { APP_VERSION } from '../../../config/appVersion';
-import { useAppUpdate } from '../../../hooks/useAppUpdate';
-import AppUpdateModal from '../../../components/AppUpdateModal';
+import { getOtaBaseUrl } from '../../../utils/otaUrl';
 
 type Props = {
   navigation: NativeStackNavigationProp<ProfileStackParamList, 'Settings'>;
 };
 
 const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
-  const {
-    isChecking,
-    isDownloading,
-    downloadProgress,
-    updateInfo,
-    showUpdateModal,
-    checkUpdate,
-    closeUpdateModal,
-    startUpdate,
-  } = useAppUpdate();
+  const [otaUrl, setOtaUrl] = useState('');
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getOtaBaseUrl()
+        .then(url => {
+          if (active) {
+            setOtaUrl(url);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setOtaUrl('');
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const settingsItems = [
     {
@@ -37,16 +47,18 @@ const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
       label: 'Change IP Address',
       description: 'Atur Base URL / IP address server API',
       icon: <Globe size={20} color="#111827" />,
-      loading: false,
     },
     {
-      id: 'checkUpdate',
-      label: 'Cek Pembaruan Aplikasi',
-      description: isChecking
-        ? 'Memeriksa pembaruan...'
-        : `Versi saat ini: v${APP_VERSION}`,
-      icon: <RefreshCw size={20} color="#111827" />,
-      loading: isChecking,
+      id: 'otaSettings',
+      label: 'Base URL Server OTA',
+      description: otaUrl || 'Belum diatur — atur URL server OTA lokal',
+      icon: <Server size={20} color="#111827" />,
+    },
+    {
+      id: 'updateHistory',
+      label: 'History Pembaruan',
+      description: `Lihat daftar versi OTA (saat ini v${APP_VERSION})`,
+      icon: <History size={20} color="#111827" />,
     },
   ];
 
@@ -55,8 +67,11 @@ const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
       case 'changeIp':
         navigation.navigate('ChangeIPAddress');
         break;
-      case 'checkUpdate':
-        checkUpdate();
+      case 'otaSettings':
+        navigation.navigate('OtaSettings');
+        break;
+      case 'updateHistory':
+        navigation.navigate('UpdateHistory');
         break;
     }
   };
@@ -78,34 +93,22 @@ const SettingsHomeScreen: React.FC<Props> = ({ navigation }) => {
                 index === settingsItems.length - 1 && styles.menuItemLast,
               ]}
               activeOpacity={0.7}
-              disabled={item.loading}
               onPress={() => handleItemPress(item.id)}
             >
               <View style={styles.menuIcon}>{item.icon}</View>
               <View style={styles.menuText}>
                 <Text style={styles.menuLabel}>{item.label}</Text>
                 {item.description ? (
-                  <Text style={styles.menuDesc}>{item.description}</Text>
+                  <Text style={styles.menuDesc} numberOfLines={1}>
+                    {item.description}
+                  </Text>
                 ) : null}
               </View>
-              {item.loading ? (
-                <ActivityIndicator size="small" color="#1A73E8" />
-              ) : (
-                <Text style={styles.menuArrow}>›</Text>
-              )}
+              <Text style={styles.menuArrow}>›</Text>
             </TouchableOpacity>
           ))}
         </View>
       </ScrollView>
-
-      <AppUpdateModal
-        visible={showUpdateModal}
-        updateInfo={updateInfo}
-        isDownloading={isDownloading}
-        downloadProgress={downloadProgress}
-        onClose={closeUpdateModal}
-        onStartUpdate={startUpdate}
-      />
     </View>
   );
 };
