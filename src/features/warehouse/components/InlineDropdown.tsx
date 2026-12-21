@@ -142,7 +142,7 @@ const InlineDropdown: React.FC<Props> = ({
   const showClear = clearable && hasSelection;
   const selectedLabel = selectedValues
     ? `${selectedValues.length} ${selectedCountLabel} dipilih`
-    : options.find(o => o.id === selectedValue)?.label;
+    : options.find(o => o.id === selectedValue)?.label || selectedValue;
   const fillsAvailableSpace = compact && open;
   const Chevron = open ? ChevronUp : ChevronDown;
 

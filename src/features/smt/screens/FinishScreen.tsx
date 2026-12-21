@@ -5,6 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
+  ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
 import { CheckCircle2, Factory } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -29,6 +31,10 @@ type Props = {
 const FinishScreen: React.FC<Props> = ({ navigation }) => {
   const {
     loadingLots,
+    loadingMoreLots,
+    hasMoreLots,
+    loadMoreLotsFailed,
+    lotSearch,
     refreshing,
     selectedLotNumber,
     availableProducts,
@@ -41,6 +47,8 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
     lotOptions,
     productOptions,
     onRefresh,
+    handleLotSearchChange,
+    handleLoadMoreLots,
     handleLotSelection,
     handleProductSelection,
     handlePrintCountChange,
@@ -91,19 +99,47 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
               bgColor={`${colors.primary}12`}
             />
 
-            {loadingLots ? (
-              <LoadingRow text="Memuat data Order Lot..." />
-            ) : (
-              <InlineDropdown
-                label="Lot Number"
-                options={lotOptions}
-                selectedValue={selectedLotNumber || ''}
-                onSelect={handleLotSelection}
-                placeholder="Pilih Lot Number..."
-                searchPlaceholder="Cari Lot Number..."
-                clearable
-              />
-            )}
+            <InlineDropdown
+              label="Lot Number"
+              options={loadingLots ? [] : lotOptions}
+              selectedValue={selectedLotNumber || ''}
+              onSelect={handleLotSelection}
+              placeholder={
+                loadingLots ? 'Memuat data Order Lot...' : 'Pilih Lot Number...'
+              }
+              searchPlaceholder="Cari Lot Number..."
+              onSearchChange={handleLotSearchChange}
+              remoteSearch
+              listKey={lotSearch}
+              onEndReached={
+                hasMoreLots && !loadingMoreLots && !loadMoreLotsFailed
+                  ? handleLoadMoreLots
+                  : undefined
+              }
+              listFooter={
+                loadingMoreLots ? (
+                  <ActivityIndicator
+                    style={styles.listFooter}
+                    color={colors.primary}
+                    accessibilityLabel="Memuat lot berikutnya"
+                  />
+                ) : hasMoreLots ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={handleLoadMoreLots}
+                    style={styles.listFooter}
+                  >
+                    <Text style={styles.listFooterText}>
+                      {loadMoreLotsFailed ? 'Coba lagi' : 'Muat lot berikutnya'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null
+              }
+              emptyMessage={
+                loadingLots ? 'Memuat lot...' : 'Lot Number tidak ditemukan.'
+              }
+              clearable
+            />
 
             {loadingOrderDetail && (
               <LoadingRow text="Memuat detail Order Lot..." />
@@ -122,14 +158,28 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
                 )}
 
                 <View style={styles.confirmationCard}>
-                  <Text style={styles.cardTitle}>Konfirmasi Data Order Lot</Text>
+                  <Text style={styles.cardTitle}>
+                    Konfirmasi Data Order Lot
+                  </Text>
 
                   <DetailRow label="Lot Number" value={selectedLotNumber} />
-                  <DetailRow label="Customer" value={selectedProduct.customerName ?? '-'} />
-                  <DetailRow label="Model" value={selectedProduct.name ?? '-'} />
-                  <DetailRow label="Product Code" value={selectedProduct.code ?? '-'} />
+                  <DetailRow
+                    label="Customer"
+                    value={selectedProduct.customerName ?? '-'}
+                  />
+                  <DetailRow
+                    label="Model"
+                    value={selectedProduct.name ?? '-'}
+                  />
+                  <DetailRow
+                    label="Product Code"
+                    value={selectedProduct.code ?? '-'}
+                  />
                   {selectedProduct.description ? (
-                    <DetailRow label="Description" value={selectedProduct.description} />
+                    <DetailRow
+                      label="Description"
+                      value={selectedProduct.description}
+                    />
                   ) : null}
                 </View>
 
@@ -187,6 +237,12 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 0,
   },
+  listFooter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  listFooterText: { color: colors.textSecondary, fontSize: 13 },
 });
 
 export default FinishScreen;

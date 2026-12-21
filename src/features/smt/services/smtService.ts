@@ -3,7 +3,7 @@ import { API_ENDPOINTS } from '../../../services/api';
 import { extractStkNumber } from '../../../utils/barcode';
 import type { ApiResponse } from '../../../types';
 import type {
-  OrderLotItem,
+  OrderLotSearchResponse,
   OrderLotProduct,
   OrderLotsByLotResponse,
   SmtAcceptanceResponse,
@@ -60,14 +60,14 @@ export const searchOrderLots = async (
   query: string = '',
   page: number = 1,
   limit: number = 20,
-): Promise<OrderLotItem[]> => {
-  const response = await httpClient.get<ApiResponse<OrderLotItem[]>>(
+): Promise<OrderLotSearchResponse> => {
+  const response = await httpClient.get<OrderLotSearchResponse>(
     API_ENDPOINTS.ORDER_LOTS_SEARCH,
     {
       params: { q: query, page, limit },
     },
   );
-  return response.data.data;
+  return response.data;
 };
 
 // ─── Submit SMT ─────────────────────────────────────────────────────────────
