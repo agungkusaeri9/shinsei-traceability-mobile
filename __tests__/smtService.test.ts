@@ -4,6 +4,7 @@ import {
   fetchOrderByLotAndProduct,
   fetchSmtProductById,
   finishSmt,
+  submitSmt,
 } from '../src/features/smt/services/smtService';
 
 jest.mock('../src/services/httpClient', () => ({
@@ -77,6 +78,7 @@ describe('smtService', () => {
             pcbModelFace: 'A',
             details: [
               {
+                productPartId: 55,
                 inventoryCode: 'PDDM002026',
                 partNumber: 'LTR18EZPJ680J',
                 zNumber: 0,
@@ -165,6 +167,31 @@ describe('smtService', () => {
 
       expect(response.status).toBe(true);
       expect(httpClient.post).toHaveBeenCalledWith('/smts/finish', payload);
+    });
+  });
+
+  describe('submitSmt', () => {
+    it('should submit each batch with its product part', async () => {
+      const payload = {
+        lotNumber: 'LOT-1',
+        productId: 20,
+        productSelect: 'Example Product',
+        items: [
+          { partBatchId: 101, productPartId: 55 },
+          { partBatchId: 102, productPartId: 56 },
+        ],
+      };
+      mockSmtPost.mockResolvedValueOnce({
+        data: {
+          status: true,
+          message: 'Success',
+          data: { id: 1 },
+        },
+      });
+
+      await submitSmt(payload);
+
+      expect(httpClient.post).toHaveBeenCalledWith('/smts', payload);
     });
   });
 });

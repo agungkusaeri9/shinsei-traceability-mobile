@@ -2,16 +2,14 @@ import {
   getMachineProductParts,
   groupDetailsByMachine,
 } from '../src/features/smt/utils/confirmPart';
-import type {
-  SmtOrderDetail,
-  SmtProductPart,
-} from '../src/features/smt/types';
+import type { SmtOrderDetail, SmtProductPart } from '../src/features/smt/types';
 
 const createDetail = (
   zNumber: number,
   machineId: number,
   partNumber: string,
 ): SmtOrderDetail => ({
+  productPartId: zNumber,
   inventoryCode: `INV-${partNumber}`,
   partNumber,
   zNumber,
@@ -35,7 +33,9 @@ describe('confirmPart', () => {
     ]);
 
     expect(groups).toHaveLength(2);
-    expect(groups[0].details.map(item => item.detail.zNumber)).toEqual([10, 20]);
+    expect(groups[0].details.map(item => item.detail.zNumber)).toEqual([
+      10, 20,
+    ]);
     expect(groups[1].details[0].detail.partNumber).toBe('C');
   });
 

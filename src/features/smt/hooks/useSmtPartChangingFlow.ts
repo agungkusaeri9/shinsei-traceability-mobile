@@ -32,6 +32,7 @@ export type SmtPartChangingStep =
   | 'finished';
 
 export type PartChangeItem = {
+  productPartId: number;
   inventoryCode: string;
   partNumber: string;
   zNumber: number;
@@ -50,6 +51,11 @@ export type PartChangeItem = {
 type PartChangeStation = {
   id?: number;
   name?: string;
+};
+
+type PendingOldStkSelection = {
+  stkNumber: string;
+  itemIndices: number[];
 };
 
 const normalizeValue = (value: string) => value.trim().toLowerCase();
@@ -103,6 +109,8 @@ export const useSmtPartChangingFlow = () => {
     useState<PartChangeStation | null>(null);
   const [selectedItemForModal, setSelectedItemForModal] =
     useState<PartChangeItem | null>(null);
+  const [pendingOldStkSelection, setPendingOldStkSelection] =
+    useState<PendingOldStkSelection | null>(null);
 
   const handleScanLotNumber = async (value: string) => {
     const trimmed = value.trim();
@@ -173,6 +181,7 @@ export const useSmtPartChangingFlow = () => {
     showSuccess(`Product Select: ${trimmed}`);
     setPartChangeItems(
       orderData.details.map(detail => ({
+        productPartId: detail.productPartId,
         inventoryCode: detail.inventoryCode,
         partNumber: detail.partNumber || '-',
         zNumber: detail.zNumber,
@@ -188,6 +197,48 @@ export const useSmtPartChangingFlow = () => {
     setSelectedLine(null);
     setSelectedMachine(null);
     setStep('scan_line');
+  };
+
+  const selectPartForChange = (itemIndex: number, stkNumber: string) => {
+    const matchedItem = partChangeItems[itemIndex];
+    if (!matchedItem) {
+      showError('Part yang dipilih tidak ditemukan');
+      return;
+    }
+
+    setSelectedItemIndex(itemIndex);
+    setPartChangeItems(previous => {
+      const next = [...previous];
+      next[itemIndex] = {
+        ...next[itemIndex],
+        replacedStk: stkNumber,
+        replacedWithStk: undefined,
+        partBatchId: undefined,
+        enteredZNumber: '',
+      };
+      return next;
+    });
+    setPendingOldStkSelection(null);
+    showSuccess(
+      `STK lama ${stkNumber} dipilih untuk ${matchedItem.partNumber} / Z${matchedItem.zNumber}`,
+    );
+    setStep('scan_new_stk');
+  };
+
+  const handleSelectPendingZNumber = (productPartId: number) => {
+    if (!pendingOldStkSelection) {
+      return;
+    }
+
+    const itemIndex = pendingOldStkSelection.itemIndices.find(
+      index => partChangeItems[index].productPartId === productPartId,
+    );
+    if (itemIndex === undefined) {
+      showError('Z Number yang dipilih tidak ditemukan');
+      return;
+    }
+
+    selectPartForChange(itemIndex, pendingOldStkSelection.stkNumber);
   };
 
   const handleScanOldStk = async (value: string) => {
@@ -209,20 +260,27 @@ export const useSmtPartChangingFlow = () => {
       }
 
       const stkData: StkData = stkResponse.data;
-      let matchingIndex = partChangeItems.findIndex(
-        item =>
-          !item.replaced &&
-          isSelectedStation(item.lineName, item.lineId, selectedLine) &&
-          isSelectedStation(
-            item.machineName,
-            item.machineId,
-            selectedMachine,
-          ) &&
-          isSamePart(item, stkData.part),
+      const matchingIndices = partChangeItems.reduce<number[]>(
+        (indices, item, index) => {
+          if (
+            !item.replaced &&
+            isSelectedStation(item.lineName, item.lineId, selectedLine) &&
+            isSelectedStation(
+              item.machineName,
+              item.machineId,
+              selectedMachine,
+            ) &&
+            isSamePart(item, stkData.part)
+          ) {
+            indices.push(index);
+          }
+          return indices;
+        },
+        [],
       );
 
-      if (matchingIndex === -1) {
-        matchingIndex = partChangeItems.findIndex(
+      if (matchingIndices.length === 0) {
+        const replacedMatch = partChangeItems.find(
           item =>
             isSelectedStation(item.lineName, item.lineId, selectedLine) &&
             isSelectedStation(
@@ -232,9 +290,12 @@ export const useSmtPartChangingFlow = () => {
             ) &&
             isSamePart(item, stkData.part),
         );
-      }
-
-      if (matchingIndex === -1) {
+        if (replacedMatch?.replaced) {
+          showError(
+            `Semua posisi untuk part ${replacedMatch.partNumber} sudah diganti`,
+          );
+          return;
+        }
         showError(
           `Part dari STK lama ${trimmed} tidak ditemukan pada Line ${
             selectedLine?.name || '-'
@@ -243,29 +304,16 @@ export const useSmtPartChangingFlow = () => {
         return;
       }
 
-      const matchedItem = partChangeItems[matchingIndex];
-      if (matchedItem.replaced) {
-        showError(`Part ${matchedItem.partNumber} sudah diganti`);
+      const finalStk = stkData.stkNumber || trimmed;
+      if (matchingIndices.length > 1) {
+        setPendingOldStkSelection({
+          stkNumber: finalStk,
+          itemIndices: matchingIndices,
+        });
         return;
       }
 
-      const finalStk = stkData.stkNumber || trimmed;
-      setSelectedItemIndex(matchingIndex);
-      setPartChangeItems(previous => {
-        const next = [...previous];
-        next[matchingIndex] = {
-          ...next[matchingIndex],
-          replacedStk: finalStk,
-          replacedWithStk: undefined,
-          partBatchId: undefined,
-          enteredZNumber: '',
-        };
-        return next;
-      });
-      showSuccess(
-        `STK lama ${finalStk} cocok dengan Part No. ${matchedItem.partNumber}`,
-      );
-      setStep('scan_new_stk');
+      selectPartForChange(matchingIndices[0], finalStk);
     } catch (error) {
       showError(getErrorMessage(error, `Gagal mengambil data STK ${trimmed}`));
     } finally {
@@ -289,6 +337,7 @@ export const useSmtPartChangingFlow = () => {
 
     setSelectedLine({ id: matchedItem.lineId, name: matchedItem.lineName });
     setSelectedMachine(null);
+    setPendingOldStkSelection(null);
     showSuccess(`Line ${matchedItem.lineName || '-'} cocok`);
     setStep('scan_machine');
   };
@@ -427,6 +476,7 @@ export const useSmtPartChangingFlow = () => {
     setSelectedItemIndex(null);
     setSelectedLine(null);
     setSelectedMachine(null);
+    setPendingOldStkSelection(null);
     setStep('scan_line');
   };
 
@@ -447,6 +497,7 @@ export const useSmtPartChangingFlow = () => {
     setSelectedItemIndex(null);
     setSelectedLine(null);
     setSelectedMachine(null);
+    setPendingOldStkSelection(null);
     setStep('scan_line');
   };
 
@@ -466,11 +517,18 @@ export const useSmtPartChangingFlow = () => {
       return;
     }
 
-    const partBatchIds = partChangeItems.flatMap(item =>
-      item.replaced && item.partBatchId != null ? [item.partBatchId] : [],
+    const items = partChangeItems.flatMap(item =>
+      item.replaced && item.partBatchId != null
+        ? [
+            {
+              partBatchId: item.partBatchId,
+              productPartId: item.productPartId,
+            },
+          ]
+        : [],
     );
 
-    if (partBatchIds.length === 0) {
+    if (items.length === 0) {
       showError('Belum ada part yang diganti');
       return;
     }
@@ -480,7 +538,7 @@ export const useSmtPartChangingFlow = () => {
       await submitSmt({
         lotNumber,
         productId: selectedProductId,
-        partBatchIds,
+        items,
         productSelect,
       });
       showSuccess('Part Changing selesai!');
@@ -504,13 +562,19 @@ export const useSmtPartChangingFlow = () => {
     setSelectedLine(null);
     setSelectedMachine(null);
     setSelectedItemForModal(null);
+    setPendingOldStkSelection(null);
     setIsLoading(false);
     setIsSubmitting(false);
     scanBusyRef.current = false;
   }, []);
 
   const handleScan = (value: string) => {
-    if (scanBusyRef.current || isLoading || isSubmitting) {
+    if (
+      scanBusyRef.current ||
+      isLoading ||
+      isSubmitting ||
+      pendingOldStkSelection
+    ) {
       return;
     }
 
@@ -604,6 +668,8 @@ export const useSmtPartChangingFlow = () => {
     selectedMachine,
     selectedItemForModal,
     setSelectedItemForModal,
+    pendingOldStkSelection,
+    setPendingOldStkSelection,
     headerSubtitle,
     replacedCount,
     handleZNumberChange,
@@ -611,6 +677,7 @@ export const useSmtPartChangingFlow = () => {
     handleContinueChanging,
     handleCancelCurrentPart,
     handleSelectProduct,
+    handleSelectPendingZNumber,
     handleFinish,
     handleReset,
   };
