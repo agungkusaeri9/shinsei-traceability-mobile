@@ -47,6 +47,11 @@ type CurrentGroupDetail = {
   originalIndex: number;
 };
 
+type PendingPartScan = {
+  stkData: StkData;
+  detailIndices: number[];
+};
+
 export const useSmtPartRegisterFlow = () => {
   const flatListRef = useRef<FlatList<CurrentGroupDetail>>(null);
   const scanBusyRef = useRef(false);
@@ -70,6 +75,8 @@ export const useSmtPartRegisterFlow = () => {
   );
   const [selectedDetailForModal, setSelectedDetailForModal] =
     useState<SmtOrderDetail | null>(null);
+  const [pendingPartScan, setPendingPartScan] =
+    useState<PendingPartScan | null>(null);
 
   const machineGroups = useMemo<MachineGroup[]>(() => {
     if (!orderData?.details.length) {
@@ -244,6 +251,96 @@ export const useSmtPartRegisterFlow = () => {
     setStep('scanning_parts');
   };
 
+  const registerPartBatch = (detailIndex: number, stkData: StkData) => {
+    if (!orderData || !currentMachineGroup) {
+      return;
+    }
+
+    const finalStk = stkData.stkNumber;
+    const previousStk = scannedMap.get(detailIndex);
+    if (previousStk === finalStk) {
+      showInfo(
+        `STK ${finalStk} sudah di-scan untuk Z${orderData.details[detailIndex].zNumber}`,
+      );
+      return;
+    }
+
+    setScannedMap(previous => {
+      const next = new Map(previous);
+      next.set(detailIndex, finalStk);
+      return next;
+    });
+    setScannedBatchMap(previous => {
+      const next = new Map(previous);
+      next.set(detailIndex, stkData.id);
+      return next;
+    });
+    setPendingPartScan(null);
+
+    const detail = orderData.details[detailIndex];
+    if (previousStk) {
+      showSuccess(
+        `STK Z${detail.zNumber} diperbarui: ${previousStk} -> ${finalStk}`,
+      );
+    } else {
+      showSuccess(`STK ${finalStk} berhasil di-scan untuk Z${detail.zNumber}`);
+    }
+
+    flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+
+    const scannedGroupCount = currentMachineGroup.detailIndices.filter(
+      index => index === detailIndex || scannedMap.has(index),
+    ).length;
+    if (scannedGroupCount < currentMachineGroup.detailIndices.length) {
+      return;
+    }
+
+    const nextGroupIndex = currentGroupIndex + 1;
+    if (nextGroupIndex >= machineGroups.length) {
+      showSuccess('Semua detail part telah di-scan! Tekan Finish.');
+      return;
+    }
+
+    const nextGroup = machineGroups[nextGroupIndex];
+    setCurrentGroupIndex(nextGroupIndex);
+    const lineChanged =
+      (currentMachineGroup.line?.id ??
+        currentMachineGroup.line?.name ??
+        null) !== (nextGroup.line?.id ?? nextGroup.line?.name ?? null);
+
+    if (lineChanged) {
+      showInfo(
+        `Machine ${
+          currentMachineGroup.machine?.name || '-'
+        } selesai! Scan Line untuk machine berikutnya.`,
+      );
+      setStep('scan_line');
+    } else {
+      showInfo(
+        `Machine ${
+          currentMachineGroup.machine?.name || '-'
+        } selesai! Scan Machine ${nextGroup.machine?.name || '-'}.`,
+      );
+      setStep('scan_machine');
+    }
+  };
+
+  const handleSelectPendingZNumber = (productPartId: number) => {
+    if (!pendingPartScan || !orderData) {
+      return;
+    }
+
+    const detailIndex = pendingPartScan.detailIndices.find(
+      index => orderData.details[index].productPartId === productPartId,
+    );
+    if (detailIndex === undefined) {
+      showError('Z Number yang dipilih tidak ditemukan');
+      return;
+    }
+
+    registerPartBatch(detailIndex, pendingPartScan.stkData);
+  };
+
   const handleScanPartBatch = async (value: string) => {
     const trimmed = extractStkNumber(value);
     if (!trimmed || !orderData || !currentMachineGroup) {
@@ -252,23 +349,16 @@ export const useSmtPartRegisterFlow = () => {
 
     const hasStk = (detail: SmtOrderDetail) =>
       isStkListed(detail.stkList, trimmed);
-
-    let matchingIndex = currentMachineGroup.detailIndices.find(
+    const matchingIndices = currentMachineGroup.detailIndices.filter(
       index => !scannedMap.has(index) && hasStk(orderData.details[index]),
     );
 
-    if (matchingIndex === undefined) {
-      matchingIndex = currentMachineGroup.detailIndices.find(index =>
-        hasStk(orderData.details[index]),
-      );
-    }
-
-    if (matchingIndex === undefined) {
+    if (matchingIndices.length === 0) {
       const otherGroup = machineGroups.find(group =>
         group.detailIndices.some(index => hasStk(orderData.details[index])),
       );
 
-      if (otherGroup) {
+      if (otherGroup && otherGroup.key !== currentMachineGroup.key) {
         showError(
           `STK ${trimmed} terdaftar untuk Machine "${
             otherGroup.machine?.name || '-'
@@ -276,6 +366,8 @@ export const useSmtPartRegisterFlow = () => {
             currentMachineGroup.machine?.name || '-'
           }" terlebih dahulu.`,
         );
+      } else if (otherGroup) {
+        showInfo(`Semua posisi untuk STK ${trimmed} sudah di-scan`);
       } else {
         showError(`STK ${trimmed} tidak terdaftar pada order ini`);
       }
@@ -290,71 +382,16 @@ export const useSmtPartRegisterFlow = () => {
         return;
       }
 
-      const stkData: StkData = stkResponse.data;
-      const partNumber = (stkData.part?.partNumber || '').trim();
-      const finalStk = stkData.stkNumber || trimmed;
-
-      const previousStk = scannedMap.get(matchingIndex);
-      if (previousStk === finalStk) {
-        showInfo(`STK ${finalStk} sudah di-scan sebelumnya`);
+      const stkData: StkData = {
+        ...stkResponse.data,
+        stkNumber: stkResponse.data.stkNumber || trimmed,
+      };
+      if (matchingIndices.length > 1) {
+        setPendingPartScan({ stkData, detailIndices: matchingIndices });
         return;
       }
 
-      setScannedMap(previous => {
-        const next = new Map(previous);
-        next.set(matchingIndex, finalStk);
-        return next;
-      });
-      setScannedBatchMap(previous => {
-        const next = new Map(previous);
-        next.set(matchingIndex, stkData.id);
-        return next;
-      });
-
-      if (previousStk) {
-        showSuccess(`STK diperbarui: ${previousStk} -> ${finalStk}`);
-      } else {
-        showSuccess(`STK ${finalStk} (${partNumber || '-'}) berhasil di-scan`);
-      }
-
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-
-      const scannedGroupCount = currentMachineGroup.detailIndices.filter(
-        index => index === matchingIndex || scannedMap.has(index),
-      ).length;
-
-      if (scannedGroupCount < currentMachineGroup.detailIndices.length) {
-        return;
-      }
-
-      const nextGroupIndex = currentGroupIndex + 1;
-      if (nextGroupIndex >= machineGroups.length) {
-        showSuccess('Semua detail part telah di-scan! Tekan Finish.');
-        return;
-      }
-
-      const nextGroup = machineGroups[nextGroupIndex];
-      setCurrentGroupIndex(nextGroupIndex);
-      const lineChanged =
-        (currentMachineGroup.line?.id ??
-          currentMachineGroup.line?.name ??
-          null) !== (nextGroup.line?.id ?? nextGroup.line?.name ?? null);
-
-      if (lineChanged) {
-        showInfo(
-          `Machine ${
-            currentMachineGroup.machine?.name || '-'
-          } selesai! Scan Line untuk machine berikutnya.`,
-        );
-        setStep('scan_line');
-      } else {
-        showInfo(
-          `Machine ${
-            currentMachineGroup.machine?.name || '-'
-          } selesai! Scan Machine ${nextGroup.machine?.name || '-'}.`,
-        );
-        setStep('scan_machine');
-      }
+      registerPartBatch(matchingIndices[0], stkData);
     } catch (error) {
       showError(getErrorMessage(error, `Gagal mengambil data STK ${trimmed}`));
     } finally {
@@ -368,9 +405,18 @@ export const useSmtPartRegisterFlow = () => {
       return;
     }
 
-    const partBatchIds = Array.from(scannedBatchMap.values());
-    if (partBatchIds.length === 0) {
+    const items = Array.from(scannedBatchMap.entries()).map(
+      ([detailIndex, partBatchId]) => ({
+        partBatchId,
+        productPartId: orderData?.details[detailIndex].productPartId,
+      }),
+    );
+    if (items.length === 0) {
       showError('Belum ada STK yang di-scan');
+      return;
+    }
+    if (items.some(item => item.productPartId == null)) {
+      showError('Product Part ID tidak tersedia pada detail order');
       return;
     }
 
@@ -379,7 +425,10 @@ export const useSmtPartRegisterFlow = () => {
       await submitSmt({
         lotNumber,
         productId: selectedProductId,
-        partBatchIds,
+        items: items.map(item => ({
+          partBatchId: item.partBatchId,
+          productPartId: item.productPartId as number,
+        })),
         productSelect,
       });
       showSuccess('Part Register selesai!');
@@ -402,13 +451,19 @@ export const useSmtPartRegisterFlow = () => {
     setScannedMap(new Map());
     setScannedBatchMap(new Map());
     setSelectedDetailForModal(null);
+    setPendingPartScan(null);
     setIsLoading(false);
     setIsSubmitting(false);
     scanBusyRef.current = false;
   }, []);
 
   const handleScan = (value: string) => {
-    if (scanBusyRef.current || isLoading || isSubmitting) {
+    if (
+      scanBusyRef.current ||
+      isLoading ||
+      isSubmitting ||
+      pendingPartScan
+    ) {
       return;
     }
 
@@ -495,6 +550,8 @@ export const useSmtPartRegisterFlow = () => {
     scannedMap,
     selectedDetailForModal,
     setSelectedDetailForModal,
+    pendingPartScan,
+    setPendingPartScan,
     machineGroups,
     currentMachineGroup,
     currentGroupDetails,
@@ -504,6 +561,7 @@ export const useSmtPartRegisterFlow = () => {
     headerSubtitle,
     machineGroupLabel,
     handleSelectProduct,
+    handleSelectPendingZNumber,
     handleFinish,
     handleReset,
   };

@@ -32,6 +32,7 @@ import ProductSelectionList from '../components/ProductSelectionList';
 import Input from '../../../components/Input';
 import { isValidZNumber } from '../utils/partChangingValidation';
 import { smtProcessColors } from '../constants/processColors';
+import ZNumberSelectionModal from '../components/ZNumberSelectionModal';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'PartChanging'>;
@@ -53,6 +54,8 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
     selectedMachine,
     selectedItemForModal,
     setSelectedItemForModal,
+    pendingOldStkSelection,
+    setPendingOldStkSelection,
     headerSubtitle,
     replacedCount,
     handleZNumberChange,
@@ -60,6 +63,7 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
     handleContinueChanging,
     handleCancelCurrentPart,
     handleSelectProduct,
+    handleSelectPendingZNumber,
     handleFinish,
     handleReset,
   } = useSmtPartChangingFlow();
@@ -70,16 +74,16 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
     step === 'scan_old_stk'
       ? partChangeItems.map((item, index) => ({ item, index }))
       : selectedItem && selectedItemIndex !== null
-        ? [{ item: selectedItem, index: selectedItemIndex }]
-        : [];
+      ? [{ item: selectedItem, index: selectedItemIndex }]
+      : [];
   const zNumberError =
     selectedItem?.enteredZNumber &&
-      !isValidZNumber(selectedItem.enteredZNumber, selectedItem.zNumber)
+    !isValidZNumber(selectedItem.enteredZNumber, selectedItem.zNumber)
       ? 'Z Number tidak sesuai'
       : undefined;
   const isZNumberValid = Boolean(
     selectedItem?.enteredZNumber &&
-    isValidZNumber(selectedItem.enteredZNumber, selectedItem.zNumber),
+      isValidZNumber(selectedItem.enteredZNumber, selectedItem.zNumber),
   );
   const remainingItems = partChangeItems.filter(item => !item.replaced);
   const availableLineLabel = Array.from(
@@ -112,7 +116,9 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
       <SmtHeader
         title="Part Changing"
         subtitle={headerSubtitle}
-        icon={<ArrowLeftRight color={smtProcessColors.changing.accent} size={18} />}
+        icon={
+          <ArrowLeftRight color={smtProcessColors.changing.accent} size={18} />
+        }
         iconBgColor={smtProcessColors.changing.badgeBackground}
         onBack={() =>
           step === 'scan_lot'
@@ -268,10 +274,11 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                     style={[
                       styles.progressFill,
                       {
-                        width: `${partChangeItems.length > 0
-                          ? (replacedCount / partChangeItems.length) * 100
-                          : 0
-                          }%`,
+                        width: `${
+                          partChangeItems.length > 0
+                            ? (replacedCount / partChangeItems.length) * 100
+                            : 0
+                        }%`,
                       },
                     ]}
                   />
@@ -365,26 +372,26 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                 {(step === 'scan_old_stk' ||
                   step === 'scan_new_stk' ||
                   step === 'input_z_number') && (
-                    <View style={styles.detailCard}>
+                  <View style={styles.detailCard}>
+                    <DetailRow
+                      label="Line"
+                      value={selectedLine?.name || '-'}
+                      layout="column"
+                    />
+                    <DetailRow
+                      label="Machine"
+                      value={selectedMachine?.name || '-'}
+                      layout="column"
+                    />
+                    {selectedItem && (
                       <DetailRow
-                        label="Line"
-                        value={selectedLine?.name || '-'}
+                        label="Part No."
+                        value={selectedItem.partNumber}
                         layout="column"
                       />
-                      <DetailRow
-                        label="Machine"
-                        value={selectedMachine?.name || '-'}
-                        layout="column"
-                      />
-                      {selectedItem && (
-                        <DetailRow
-                          label="Part No."
-                          value={selectedItem.partNumber}
-                          layout="column"
-                        />
-                      )}
-                    </View>
-                  )}
+                    )}
+                  </View>
+                )}
 
                 {step === 'part_confirmed' && selectedItem && (
                   <View style={styles.confirmedCard}>
@@ -393,7 +400,8 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                       Part berhasil divalidasi
                     </Text>
                     <Text style={styles.confirmedDescription}>
-                      {selectedItem.replacedStk} → {selectedItem.replacedWithStk}
+                      {selectedItem.replacedStk} →{' '}
+                      {selectedItem.replacedWithStk}
                     </Text>
                     <Text style={styles.confirmedMeta}>
                       Part No: {selectedItem.partNumber} • Z Number:{' '}
@@ -410,19 +418,22 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                   )}
                   <Text style={styles.scanHintText}>
                     {step === 'scan_old_stk'
-                      ? `Scan STK lama pada ${selectedLine?.name || 'Line terpilih'
-                      } / ${selectedMachine?.name || 'Machine terpilih'
-                      } untuk memilih part secara otomatis.`
+                      ? `Scan STK lama pada ${
+                          selectedLine?.name || 'Line terpilih'
+                        } / ${
+                          selectedMachine?.name || 'Machine terpilih'
+                        } untuk memilih part secara otomatis.`
                       : step === 'scan_line'
-                        ? 'Scan Line sesuai detail order.'
-                        : step === 'scan_machine'
-                          ? `Scan Machine untuk Line ${selectedLine?.name || '-'}.`
-                          : step === 'scan_new_stk'
-                            ? `Scan STK baru untuk ${selectedItem?.partNumber || 'part terpilih'
-                            }.`
-                            : step === 'input_z_number'
-                              ? 'Masukkan Z Number untuk memvalidasi penggantian.'
-                              : 'Pilih Ganti Part Lain atau Finish untuk menyelesaikan proses.'}
+                      ? 'Scan Line sesuai detail order.'
+                      : step === 'scan_machine'
+                      ? `Scan Machine untuk Line ${selectedLine?.name || '-'}.`
+                      : step === 'scan_new_stk'
+                      ? `Scan STK baru untuk ${
+                          selectedItem?.partNumber || 'part terpilih'
+                        }.`
+                      : step === 'input_z_number'
+                      ? 'Masukkan Z Number untuk memvalidasi penggantian.'
+                      : 'Pilih Ganti Part Lain atau Finish untuk menyelesaikan proses.'}
                   </Text>
                 </View>
 
@@ -458,6 +469,9 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                           <Text style={styles.partChangeItemDetail}>
                             Part No: {item.partNumber}
                             {item.machineName ? ` • ${item.machineName}` : ''}
+                          </Text>
+                          <Text style={styles.partChangeItemDetail}>
+                            Z Number: {item.zNumber}
                           </Text>
                           {item.replaced && item.replacedWithStk && (
                             <Text style={styles.replacedWithText}>
@@ -498,18 +512,18 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                     step === 'part_confirmed'
                       ? 'Ganti Part Lain'
                       : step === 'input_z_number'
-                        ? 'Ulangi'
-                        : step === 'scan_line'
-                          ? 'Batal'
-                          : 'Ulangi Station'
+                      ? 'Ulangi'
+                      : step === 'scan_line'
+                      ? 'Batal'
+                      : 'Ulangi Station'
                   }
                   variant="outline"
                   onPress={
                     step === 'part_confirmed'
                       ? handleContinueChanging
                       : step === 'scan_line'
-                        ? handleReset
-                        : handleCancelCurrentPart
+                      ? handleReset
+                      : handleCancelCurrentPart
                   }
                   style={styles.bottomBtn}
                 />
@@ -518,16 +532,16 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
                     step === 'part_confirmed'
                       ? `Finish (${replacedCount}/${partChangeItems.length})`
                       : step === 'input_z_number'
-                        ? 'Konfirmasi'
-                        : step === 'scan_line'
-                          ? replacedCount > 0
-                            ? `Finish (${replacedCount}/${partChangeItems.length})`
-                            : 'Scan Line'
-                          : step === 'scan_machine'
-                            ? 'Scan Machine'
-                            : step === 'scan_new_stk'
-                              ? 'Scan STK Baru'
-                              : `Finish (${replacedCount}/${partChangeItems.length})`
+                      ? 'Konfirmasi'
+                      : step === 'scan_line'
+                      ? replacedCount > 0
+                        ? `Finish (${replacedCount}/${partChangeItems.length})`
+                        : 'Scan Line'
+                      : step === 'scan_machine'
+                      ? 'Scan Machine'
+                      : step === 'scan_new_stk'
+                      ? 'Scan STK Baru'
+                      : `Finish (${replacedCount}/${partChangeItems.length})`
                   }
                   onPress={
                     step === 'input_z_number'
@@ -555,6 +569,19 @@ const PartChangingScreen: React.FC<Props> = ({ navigation }) => {
           detail={selectedItemForModal}
           accentColor={colors.orange}
           onClose={() => setSelectedItemForModal(null)}
+        />
+
+        <ZNumberSelectionModal
+          visible={pendingOldStkSelection !== null}
+          stkNumber={pendingOldStkSelection?.stkNumber || ''}
+          options={(pendingOldStkSelection?.itemIndices || []).map(index => ({
+            productPartId: partChangeItems[index].productPartId,
+            zNumber: partChangeItems[index].zNumber,
+            partNumber: partChangeItems[index].partNumber,
+          }))}
+          accentColor={colors.orange}
+          onSelect={handleSelectPendingZNumber}
+          onClose={() => setPendingOldStkSelection(null)}
         />
 
         {/* ── Finished ──────────────────────────────── */}

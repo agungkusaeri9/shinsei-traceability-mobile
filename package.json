@@ -1,6 +1,6 @@
 {
   "name": "ShinseiTraceabilitySystemMobile",
-  "version": "1.4.10",
+  "version": "1.4.11",
   "private": true,
   "scripts": {
     "android": "react-native run-android",

@@ -96,6 +96,7 @@ export interface SmtStkListItem {
 }
 
 export interface SmtOrderDetail {
+  productPartId: number;
   inventoryCode: string;
   partNumber: string;
   zNumber: number;
@@ -122,8 +123,13 @@ export type SmtOrderResponse = ApiResponse<SmtOrderData>;
 export interface SmtPayload {
   lotNumber: string;
   productId: number;
-  partBatchIds: number[];
   productSelect: string;
+  items: SmtPayloadItem[];
+}
+
+export interface SmtPayloadItem {
+  partBatchId: number;
+  productPartId: number;
 }
 
 export interface SmtResponse {

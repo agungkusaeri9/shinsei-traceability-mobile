@@ -32,6 +32,7 @@ import FlowStepIndicator from '../../../components/FlowStepIndicator';
 import AvailableStkModal from '../components/AvailableStkModal';
 import ProductSelectionList from '../components/ProductSelectionList';
 import { smtProcessColors } from '../constants/processColors';
+import ZNumberSelectionModal from '../components/ZNumberSelectionModal';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'PartRegister'>;
@@ -50,6 +51,8 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
     scannedMap,
     selectedDetailForModal,
     setSelectedDetailForModal,
+    pendingPartScan,
+    setPendingPartScan,
     machineGroups,
     currentMachineGroup,
     currentGroupDetails,
@@ -59,6 +62,7 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
     headerSubtitle,
     machineGroupLabel,
     handleSelectProduct,
+    handleSelectPendingZNumber,
     handleFinish,
     handleReset,
   } = useSmtPartRegisterFlow();
@@ -77,29 +81,36 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
       <SmtHeader
         title="Part Register"
         subtitle={headerSubtitle}
-        icon={<ClipboardList color={smtProcessColors.register.accent} size={18} />}
+        icon={
+          <ClipboardList color={smtProcessColors.register.accent} size={18} />
+        }
         iconBgColor={smtProcessColors.register.badgeBackground}
         onBack={() =>
-          step === 'scan_lot'
-            ? navigateBackToSmt()
-            : handleReset()
+          step === 'scan_lot' ? navigateBackToSmt() : handleReset()
         }
       />
 
       <View style={styles.content}>
-
         {/* Step 1: Scan Lot */}
         {step === 'scan_lot' && (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <FlowStepIndicator current={0} total={6} />
             <View style={styles.infoCard}>
               <ScanBarcode color={colors.primary} size={24} />
-              <Text style={styles.infoText}>Scan Lot Number untuk memulai proses Part Register</Text>
+              <Text style={styles.infoText}>
+                Scan Lot Number untuk memulai proses Part Register
+              </Text>
             </View>
             {isLoading && (
               <View style={styles.loadingField}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.loadingText}>Mencari data lot number...</Text>
+                <Text style={styles.loadingText}>
+                  Mencari data lot number...
+                </Text>
               </View>
             )}
           </ScrollView>
@@ -107,11 +118,17 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Step 1b: Select Product */}
         {step === 'select_product' && (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <FlowStepIndicator current={1} total={6} />
             <View style={styles.infoCard}>
               <Layers color={colors.primary} size={24} />
-              <Text style={styles.infoText}>Pilih Product untuk Lot Number: {lotNumber}</Text>
+              <Text style={styles.infoText}>
+                Pilih Product untuk Lot Number: {lotNumber}
+              </Text>
             </View>
 
             {isLoading ? (
@@ -139,8 +156,8 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
               Detail SMT Tidak Ditemukan
             </Text>
             <Text style={styles.emptyDetailsDescription}>
-              Data SMT untuk Lot Number {lotNumber} tidak tersedia.
-              Pastikan seluruh STK sudah tersedia sebelum melanjutkan Part Register.
+              Data SMT untuk Lot Number {lotNumber} tidak tersedia. Pastikan
+              seluruh STK sudah tersedia sebelum melanjutkan Part Register.
             </Text>
             <Button
               title="Coba Lot Number Lain"
@@ -152,7 +169,11 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Step 2: Scan Product Select */}
         {step === 'scan_product' && orderData && (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <FlowStepIndicator current={2} total={6} />
             <View style={styles.infoCard}>
               <Layers color={colors.primary} size={24} />
@@ -160,17 +181,37 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <View style={styles.detailCard}>
               <DetailRow label="Lot Number" value={lotNumber} layout="column" />
-              <DetailRow label="Customer" value={orderData.customer.name} layout="column" />
-              <DetailRow label="PCB Model" value={orderData.product?.name || '-'} layout="column" />
-              <DetailRow label="Face" value={orderData.pcbModelFace} layout="column" />
-              <DetailRow label="Total Detail" value={String(orderData.details.length)} layout="column" />
+              <DetailRow
+                label="Customer"
+                value={orderData.customer.name}
+                layout="column"
+              />
+              <DetailRow
+                label="PCB Model"
+                value={orderData.product?.name || '-'}
+                layout="column"
+              />
+              <DetailRow
+                label="Face"
+                value={orderData.pcbModelFace}
+                layout="column"
+              />
+              <DetailRow
+                label="Total Detail"
+                value={String(orderData.details.length)}
+                layout="column"
+              />
             </View>
           </ScrollView>
         )}
 
         {/* Step 3: Scan Line */}
         {step === 'scan_line' && orderData && currentMachineGroup && (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <FlowStepIndicator current={3} total={6} />
             <View style={styles.detailBadge}>
               <Text style={styles.detailBadgeText}>{machineGroupLabel}</Text>
@@ -178,24 +219,53 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.infoCard}>
               <MapPin color={colors.primary} size={24} />
               <Text style={styles.infoText}>
-                Scan Line untuk Machine {currentMachineGroup.machine?.name || '-'}
+                Scan Line untuk Machine{' '}
+                {currentMachineGroup.machine?.name || '-'}
               </Text>
             </View>
 
             <View style={styles.detailCard}>
-              <DetailRow label="Customer" value={orderData.customer?.name || '-'} layout="column" />
-              <DetailRow label="PCB Model" value={orderData.product?.name || '-'} layout="column" />
-              <DetailRow label="Face" value={orderData.pcbModelFace} layout="column" />
-              <DetailRow label="Product Select" value={productSelect} layout="column" />
-              <DetailRow label="Line Target" value={currentMachineGroup.line?.name || 'No line'} layout="column" />
-              <DetailRow label="Machine" value={currentMachineGroup.machine?.name || 'No machine'} layout="column" />
+              <DetailRow
+                label="Customer"
+                value={orderData.customer?.name || '-'}
+                layout="column"
+              />
+              <DetailRow
+                label="PCB Model"
+                value={orderData.product?.name || '-'}
+                layout="column"
+              />
+              <DetailRow
+                label="Face"
+                value={orderData.pcbModelFace}
+                layout="column"
+              />
+              <DetailRow
+                label="Product Select"
+                value={productSelect}
+                layout="column"
+              />
+              <DetailRow
+                label="Line Target"
+                value={currentMachineGroup.line?.name || 'No line'}
+                layout="column"
+              />
+              <DetailRow
+                label="Machine"
+                value={currentMachineGroup.machine?.name || 'No machine'}
+                layout="column"
+              />
             </View>
           </ScrollView>
         )}
 
         {/* Step 4: Scan Machine */}
         {step === 'scan_machine' && orderData && currentMachineGroup && (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <FlowStepIndicator current={4} total={6} />
             <View style={styles.detailBadge}>
               <Text style={styles.detailBadgeText}>{machineGroupLabel}</Text>
@@ -207,31 +277,55 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
               </Text>
             </View>
             <View style={styles.detailCard}>
-              <DetailRow label="Customer" value={orderData.customer?.name || '-'} layout="column" />
-              <DetailRow label="PCB Model" value={orderData.product?.name || '-'} layout="column" />
-              <DetailRow label="Face" value={orderData.pcbModelFace} layout="column" />
-              <DetailRow label="Line" value={currentMachineGroup.line?.name || 'No line'} layout="column" />
-              <DetailRow label="Machine Target" value={currentMachineGroup.machine?.name || 'No machine'} layout="column" />
+              <DetailRow
+                label="Customer"
+                value={orderData.customer?.name || '-'}
+                layout="column"
+              />
+              <DetailRow
+                label="PCB Model"
+                value={orderData.product?.name || '-'}
+                layout="column"
+              />
+              <DetailRow
+                label="Face"
+                value={orderData.pcbModelFace}
+                layout="column"
+              />
+              <DetailRow
+                label="Line"
+                value={currentMachineGroup.line?.name || 'No line'}
+                layout="column"
+              />
+              <DetailRow
+                label="Machine Target"
+                value={currentMachineGroup.machine?.name || 'No machine'}
+                layout="column"
+              />
             </View>
           </ScrollView>
         )}
 
         {/* Step 5: Scanning Parts */}
         {step === 'scanning_parts' && orderData && currentMachineGroup && (
-          <View style={{ flex: 1 }}>
+          <View style={styles.flexContainer}>
             <StkScanProgress scanned={totalScanned} total={totalBatches} />
 
             <View style={styles.detailBadgeRow}>
               <Text style={styles.detailBadgeText}>{machineGroupLabel}</Text>
               <Text style={styles.detailBadgeText}>
-                {`L: ${currentMachineGroup.line?.name || '-'} | M: ${currentMachineGroup.machine?.name || '-'}`}
+                {`L: ${currentMachineGroup.line?.name || '-'} | M: ${
+                  currentMachineGroup.machine?.name || '-'
+                }`}
               </Text>
             </View>
 
             {machineGroups.length > 1 && (
               <View style={styles.machineProgressRow}>
                 {machineGroups.map((grp, idx) => {
-                  const grpScanned = grp.detailIndices.filter(i => scannedMap.has(i)).length;
+                  const grpScanned = grp.detailIndices.filter(i =>
+                    scannedMap.has(i),
+                  ).length;
                   const isComplete = grpScanned === grp.detailIndices.length;
                   const isActive = idx === currentGroupIndex;
                   return (
@@ -255,7 +349,9 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
             <FlatList
               ref={flatListRef}
               data={currentGroupDetails}
-              keyExtractor={(item) => `${item.detail.inventoryCode}-${item.originalIndex}`}
+              keyExtractor={item =>
+                `${item.detail.inventoryCode}-${item.originalIndex}`
+              }
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.stkListContent}
               keyboardShouldPersistTaps="handled"
@@ -270,7 +366,10 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
                     activeOpacity={0.8}
                     onLongPress={() => setSelectedDetailForModal(detail)}
                     delayLongPress={400}
-                    style={[styles.detailItemCard, isScanned && styles.detailItemCardScanned]}
+                    style={[
+                      styles.detailItemCard,
+                      isScanned && styles.detailItemCardScanned,
+                    ]}
                   >
                     <View style={styles.detailItemTop}>
                       <View style={styles.detailItemLeft}>
@@ -280,11 +379,19 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
                           <Circle color={colors.textMuted} size={20} />
                         )}
                         <View style={styles.detailItemTitleGroup}>
-                          <Text style={[styles.detailItemPartNo, isScanned && styles.detailItemPartNoScanned]}>
+                          <Text
+                            style={[
+                              styles.detailItemPartNo,
+                              isScanned && styles.detailItemPartNoScanned,
+                            ]}
+                          >
                             Part No: {partNo}
                           </Text>
                           <Text style={styles.detailItemPddm}>
                             PDDM: {detail.inventoryCode}
+                          </Text>
+                          <Text style={styles.detailItemPddm}>
+                            Z Number: {detail.zNumber}
                           </Text>
                         </View>
                       </View>
@@ -294,14 +401,18 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
                         </View>
                       ) : (
                         <View style={styles.holdBadge}>
-                          <Text style={styles.holdBadgeText}>Hold info STK</Text>
+                          <Text style={styles.holdBadgeText}>
+                            Hold info STK
+                          </Text>
                         </View>
                       )}
                     </View>
 
                     {isScanned && (
                       <View style={styles.scannedStkRow}>
-                        <Text style={styles.scannedStkLabel}>STK Registered:</Text>
+                        <Text style={styles.scannedStkLabel}>
+                          STK Registered:
+                        </Text>
                         <Text style={styles.scannedStkValue}>{scannedStk}</Text>
                       </View>
                     )}
@@ -312,14 +423,21 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
                 <View style={styles.scanHint}>
                   <ScanBarcode color={colors.primary} size={18} />
                   <Text style={styles.scanHintText}>
-                    {`Scan STK (${currentMachineGroup.machine?.name || '-'}) • ${totalBatches - totalScanned} sisa total`}
+                    {`Scan STK (${
+                      currentMachineGroup.machine?.name || '-'
+                    }) • ${totalBatches - totalScanned} sisa total`}
                   </Text>
                 </View>
               }
             />
 
             <View style={styles.bottomBar}>
-              <Button title="Batal" variant="outline" onPress={handleReset} style={styles.bottomBtn} />
+              <Button
+                title="Batal"
+                variant="outline"
+                onPress={handleReset}
+                style={styles.bottomBtn}
+              />
               <Button
                 title={`Finish (${totalScanned}/${totalBatches})`}
                 onPress={handleFinish}
@@ -337,6 +455,19 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
           onClose={() => setSelectedDetailForModal(null)}
         />
 
+        <ZNumberSelectionModal
+          visible={pendingPartScan !== null}
+          stkNumber={pendingPartScan?.stkData.stkNumber || ''}
+          options={(pendingPartScan?.detailIndices || []).map(index => ({
+            productPartId: orderData?.details[index].productPartId ?? 0,
+            zNumber: orderData?.details[index].zNumber ?? 0,
+            partNumber: orderData?.details[index].partNumber || '-',
+          }))}
+          accentColor={colors.primary}
+          onSelect={handleSelectPendingZNumber}
+          onClose={() => setPendingPartScan(null)}
+        />
+
         {/* Finished */}
         {step === 'finished' && orderData && (
           <FinishedView
@@ -346,11 +477,31 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
             onReset={handleReset}
             summary={
               <>
-                <DetailRow label="Customer" value={orderData.customer.name} layout="column" />
-                <DetailRow label="PCB Model" value={orderData.product?.name || '-'} layout="column" />
-                <DetailRow label="Product Select" value={productSelect} layout="column" />
-                <DetailRow label="Total Detail" value={String(orderData.details.length)} layout="column" />
-                <DetailRow label="Total Part Scanned" value={String(totalScanned)} layout="column" />
+                <DetailRow
+                  label="Customer"
+                  value={orderData.customer.name}
+                  layout="column"
+                />
+                <DetailRow
+                  label="PCB Model"
+                  value={orderData.product?.name || '-'}
+                  layout="column"
+                />
+                <DetailRow
+                  label="Product Select"
+                  value={productSelect}
+                  layout="column"
+                />
+                <DetailRow
+                  label="Total Detail"
+                  value={String(orderData.details.length)}
+                  layout="column"
+                />
+                <DetailRow
+                  label="Total Part Scanned"
+                  value={String(totalScanned)}
+                  layout="column"
+                />
               </>
             }
           />
@@ -363,6 +514,7 @@ const PartRegisterScreen: React.FC<Props> = ({ navigation }) => {
 // ─── StepIndicator ───────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  flexContainer: { flex: 1 },
   content: { flex: 1 },
   scrollContent: { padding: 20, paddingBottom: 40 },
 
@@ -375,9 +527,19 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 12,
   },
-  infoText: { flex: 1, fontSize: 14, color: colors.textPrimary, lineHeight: 20 },
+  infoText: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.textPrimary,
+    lineHeight: 20,
+  },
 
-  loadingField: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16 },
+  loadingField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 16,
+  },
   loadingText: { fontSize: 13, color: colors.textMuted },
 
   emptyDetailsContainer: {
@@ -471,7 +633,12 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
 
-  scanHint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  scanHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
   scanHintText: { flex: 1, fontSize: 12, color: colors.textSecondary },
 
   stkListContent: { padding: 16, paddingBottom: 100 },
@@ -573,7 +740,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.success,
   },
-
 });
 
 export default PartRegisterScreen;
