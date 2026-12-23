@@ -16,6 +16,7 @@ jest.mock('../src/services/toastService', () => ({
 }));
 
 const mockGet = jest.mocked(httpClient.get);
+const mockPost = jest.mocked(httpClient.post);
 
 it('melakukan lazy loading dan debounce remote search untuk seluruh lot', async () => {
   jest.useFakeTimers();
@@ -85,5 +86,110 @@ it('melakukan lazy loading dan debounce remote search untuk seluruh lot', async 
     jest.mocked(useFocusEffect).mockReset();
     mockGet.mockReset();
     jest.useRealTimers();
+  }
+});
+
+it('mengirim semua nama product dengan separator slash dan STK Count', async () => {
+  jest.mocked(useFocusEffect).mockImplementation(effect => {
+    React.useEffect(effect, [effect]);
+  });
+
+  mockGet
+    .mockResolvedValueOnce({
+      data: {
+        status: true,
+        message: 'Success',
+        data: [{ id: 1, lotNumber: 'LOT-1' }],
+        pagination: {
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          total: 1,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        },
+      },
+    })
+    .mockResolvedValueOnce({
+      data: {
+        status: true,
+        message: 'Success',
+        data: [
+          {
+            code: 'MODEL-A',
+            customer: { id: 1, name: 'Customer A' },
+            products: [
+              {
+                id: 335,
+                name: 'Variant A',
+                code: 'MODEL-A',
+                description: '',
+                customerId: 1,
+                customerName: 'Customer A',
+                quantity: 100,
+              },
+              {
+                id: 336,
+                name: 'Variant B',
+                code: 'MODEL-A',
+                description: '',
+                customerId: 1,
+                customerName: 'Customer A',
+                quantity: 200,
+              },
+            ],
+          },
+          {
+            code: 'MODEL-B',
+            customer: { id: 1, name: 'Customer A' },
+            products: [
+              {
+                id: 337,
+                name: 'Variant C',
+                code: 'MODEL-B',
+                description: '',
+                customerId: 1,
+                customerName: 'Customer A',
+                quantity: 300,
+              },
+            ],
+          },
+        ],
+      },
+    });
+  mockPost.mockResolvedValueOnce({
+    data: { status: true, message: 'Success', data: [] },
+  });
+
+  let flow!: ReturnType<typeof useSmtFinishFlow>;
+  function TestFlow() {
+    flow = useSmtFinishFlow();
+    return null;
+  }
+  let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+
+  try {
+    await act(async () => {
+      renderer = ReactTestRenderer.create(<TestFlow />);
+    });
+    await act(async () => {
+      flow.handleLotSelection('LOT-1');
+      await Promise.resolve();
+    });
+    await act(async () => flow.handleStkCountChange('25'));
+    await act(async () => flow.handleSubmitFinish());
+
+    expect(mockPost).toHaveBeenCalledWith('/smts/finish', {
+      lotNumber: 'LOT-1',
+      customer: 'Customer A',
+      model: 'Variant A/Variant B/Variant C',
+      stkCount: 25,
+    });
+    expect(flow.isSuccess).toBe(true);
+  } finally {
+    await act(async () => renderer?.unmount());
+    jest.mocked(useFocusEffect).mockReset();
+    mockGet.mockReset();
+    mockPost.mockReset();
   }
 });

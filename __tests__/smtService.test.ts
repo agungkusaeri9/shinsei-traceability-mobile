@@ -1,6 +1,7 @@
 import httpClient from '../src/services/httpClient';
 import {
   fetchOrderLotsByLotNumber,
+  fetchGroupedProductsByLotNumber,
   fetchOrderByLotAndProduct,
   fetchSmtProductById,
   finishSmt,
@@ -63,6 +64,38 @@ describe('smtService', () => {
         'Order lot with number LOT-111111111 not found.',
       );
       expect(httpClient.get).toHaveBeenCalledWith('/orderlots/LOT-111111111');
+    });
+  });
+
+  describe('fetchGroupedProductsByLotNumber', () => {
+    it('should return products grouped by code for SMT Finish', async () => {
+      mockSmt.mockResolvedValueOnce({
+        data: {
+          status: true,
+          message: 'Success',
+          data: [
+            {
+              code: 'PRO0000375',
+              customer: { id: 5, name: 'PT. DENSO MFG INDONESIA' },
+              products: [
+                {
+                  id: 335,
+                  name: 'DENSO-4600-A-L6',
+                  code: 'PRO0000375',
+                  quantity: 1000,
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      const response = await fetchGroupedProductsByLotNumber('LOT TEST/3');
+
+      expect(response.data[0].products[0].quantity).toBe(1000);
+      expect(httpClient.get).toHaveBeenCalledWith(
+        '/OrderLots/LOT%20TEST%2F3/products/grouped-by-code',
+      );
     });
   });
 
@@ -153,7 +186,7 @@ describe('smtService', () => {
         lotNumber: 'LOT-TEST-3',
         model: 'DENSO-4600-B-L5',
         customer: 'PT. TOYO DENSO INDONESIA',
-        printCount: 25,
+        stkCount: 25,
       };
       mockSmtPost.mockResolvedValueOnce({
         data: {

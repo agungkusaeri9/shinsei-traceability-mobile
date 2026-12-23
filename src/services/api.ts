@@ -28,6 +28,7 @@ export const API_ENDPOINTS = {
   // SMT
   ORDER_LOT: '/orders/lot',
   ORDER_LOTS: '/orderlots',
+  ORDER_LOT_PRODUCTS_GROUPED: '/OrderLots',
   SMTS: '/smts',
   SMTS_FINISH: '/smts/finish',
   SMTS_ACCEPTANCE: '/smts/acceptance',

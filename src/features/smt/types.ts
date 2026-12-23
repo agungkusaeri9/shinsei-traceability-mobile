@@ -144,7 +144,7 @@ export interface SmtFinishPayload {
   lotNumber: string;
   model: string;
   customer: string;
-  printCount: number;
+  stkCount: number;
 }
 
 export interface SmtFinishDataItem {
@@ -207,6 +207,23 @@ export interface OrderLotProduct {
 }
 
 export type OrderLotsByLotResponse = ApiResponse<OrderLotProduct[]>;
+
+export interface OrderLotProductGroupCustomer {
+  id: number;
+  name: string;
+}
+
+export interface OrderLotGroupedProduct extends OrderLotProduct {
+  quantity: number;
+}
+
+export interface OrderLotProductGroup {
+  code: string;
+  customer: OrderLotProductGroupCustomer;
+  products: OrderLotGroupedProduct[];
+}
+
+export type OrderLotProductGroupsResponse = ApiResponse<OrderLotProductGroup[]>;
 
 // Confirm Part product setup
 export interface SmtProductPart {

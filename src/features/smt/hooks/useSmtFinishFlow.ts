@@ -4,11 +4,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { showError, showSuccess } from '../../../services/toastService';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import {
-  fetchOrderLotsByLotNumber,
+  fetchGroupedProductsByLotNumber,
   finishSmt,
   searchOrderLots,
 } from '../services/smtService';
-import type { OrderLotItem, OrderLotProduct } from '../types';
+import type { OrderLotItem, OrderLotProductGroup } from '../types';
 
 const ORDER_LOT_PAGE_SIZE = 20;
 const ORDER_LOT_SEARCH_DELAY_MS = 300;
@@ -24,13 +24,11 @@ export const useSmtFinishFlow = () => {
   const [selectedLotNumber, setSelectedLotNumber] = useState<string | null>(
     null,
   );
-  const [availableProducts, setAvailableProducts] = useState<OrderLotProduct[]>(
+  const [productGroups, setProductGroups] = useState<OrderLotProductGroup[]>(
     [],
   );
-  const [selectedProduct, setSelectedProduct] =
-    useState<OrderLotProduct | null>(null);
-  const [printCount, setPrintCount] = useState('');
-  const [printCountError, setPrintCountError] = useState<string | undefined>();
+  const [stkCount, setStkCount] = useState('');
+  const [stkCountError, setStkCountError] = useState<string | undefined>();
   const [loadingOrderDetail, setLoadingOrderDetail] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -147,21 +145,11 @@ export const useSmtFinishFlow = () => {
     [orderLots],
   );
 
-  const productOptions = useMemo(
-    () =>
-      availableProducts.map(product => ({
-        id: String(product.id),
-        label: `${product.name} (${product.code})`,
-      })),
-    [availableProducts],
-  );
-
   const clearSelection = useCallback(() => {
     setSelectedLotNumber(null);
-    setAvailableProducts([]);
-    setSelectedProduct(null);
-    setPrintCount('');
-    setPrintCountError(undefined);
+    setProductGroups([]);
+    setStkCount('');
+    setStkCountError(undefined);
   }, []);
 
   const handleSelectLot = useCallback(
@@ -172,25 +160,24 @@ export const useSmtFinishFlow = () => {
       }
 
       setSelectedLotNumber(lotNumber);
-      setAvailableProducts([]);
-      setSelectedProduct(null);
-      setPrintCount('');
-      setPrintCountError(undefined);
+      setProductGroups([]);
+      setStkCount('');
+      setStkCountError(undefined);
       setLoadingOrderDetail(true);
       try {
-        const response = await fetchOrderLotsByLotNumber(lotNumber);
+        const response = await fetchGroupedProductsByLotNumber(lotNumber);
         if (
           !response.status ||
           !Array.isArray(response.data) ||
-          response.data.length === 0
+          response.data.length === 0 ||
+          response.data.every(group => group.products.length === 0)
         ) {
-          showError(response.message || 'Detail Order Lot tidak ditemukan');
+          showError(response.message || 'Product Order Lot tidak ditemukan');
           clearSelection();
           return;
         }
 
-        setAvailableProducts(response.data);
-        setSelectedProduct(response.data[0]);
+        setProductGroups(response.data);
       } catch (error) {
         showError(getErrorMessage(error, 'Gagal mengambil detail Order Lot'));
         clearSelection();
@@ -208,53 +195,47 @@ export const useSmtFinishFlow = () => {
     [handleSelectLot],
   );
 
-  const handleProductSelection = useCallback(
-    (productId: string) => {
-      const product = availableProducts.find(
-        item => String(item.id) === productId,
-      );
-      if (product) {
-        setSelectedProduct(product);
-      }
-    },
-    [availableProducts],
-  );
-
-  const handlePrintCountChange = useCallback((value: string) => {
-    setPrintCount(value.replace(/\D/g, ''));
-    setPrintCountError(undefined);
+  const handleStkCountChange = useCallback((value: string) => {
+    setStkCount(value.replace(/\D/g, ''));
+    setStkCountError(undefined);
   }, []);
 
   const handleSubmitFinish = useCallback(async () => {
     if (submitBusyRef.current) {
       return;
     }
-    if (!selectedLotNumber || !selectedProduct) {
+    if (!selectedLotNumber || productGroups.length === 0) {
       showError('Pilih Lot Number terlebih dahulu');
       return;
     }
 
-    if (!printCount.trim()) {
-      setPrintCountError('Print Count wajib diisi');
-      showError('Print Count wajib diisi');
+    if (!stkCount.trim()) {
+      setStkCountError('STK Count wajib diisi');
+      showError('STK Count wajib diisi');
       return;
     }
 
-    const parsedPrintCount = Number(printCount);
-    if (!Number.isSafeInteger(parsedPrintCount) || parsedPrintCount < 1) {
-      setPrintCountError('Print Count minimal 1');
-      showError('Print Count tidak valid');
+    const parsedStkCount = Number(stkCount);
+    if (!Number.isSafeInteger(parsedStkCount) || parsedStkCount < 1) {
+      setStkCountError('STK Count minimal 1');
+      showError('STK Count tidak valid');
       return;
     }
+
+    const model = productGroups
+      .flatMap(group => group.products)
+      .map(product => product.name)
+      .join('/');
+    const customer = productGroups[0]?.customer.name ?? '';
 
     submitBusyRef.current = true;
     setIsSubmitting(true);
     try {
       await finishSmt({
         lotNumber: selectedLotNumber,
-        model: selectedProduct.name || '',
-        customer: selectedProduct.customerName || '',
-        printCount: parsedPrintCount,
+        model,
+        customer,
+        stkCount: parsedStkCount,
       });
       showSuccess(`Finish SMT Lot ${selectedLotNumber} berhasil`, 'SMT Finish');
       setIsSuccess(true);
@@ -266,7 +247,7 @@ export const useSmtFinishFlow = () => {
       submitBusyRef.current = false;
       setIsSubmitting(false);
     }
-  }, [printCount, selectedLotNumber, selectedProduct]);
+  }, [productGroups, selectedLotNumber, stkCount]);
 
   const handleReset = useCallback(() => {
     setIsSuccess(false);
@@ -286,21 +267,18 @@ export const useSmtFinishFlow = () => {
     lotSearch,
     refreshing,
     selectedLotNumber,
-    availableProducts,
-    selectedProduct,
-    printCount,
-    printCountError,
+    productGroups,
+    stkCount,
+    stkCountError,
     loadingOrderDetail,
     isSubmitting,
     isSuccess,
     lotOptions,
-    productOptions,
     onRefresh,
     handleLotSearchChange,
     handleLoadMoreLots,
     handleLotSelection,
-    handleProductSelection,
-    handlePrintCountChange,
+    handleStkCountChange,
     handleSubmitFinish,
     handleReset,
   };

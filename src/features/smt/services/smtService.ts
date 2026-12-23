@@ -6,6 +6,7 @@ import type {
   OrderLotSearchResponse,
   OrderLotProduct,
   OrderLotsByLotResponse,
+  OrderLotProductGroupsResponse,
   SmtAcceptanceResponse,
   SmtFinishPayload,
   SmtFinishResponse,
@@ -35,6 +36,16 @@ export const fetchOrderLotsByLotNumber = async (
 ): Promise<OrderLotsByLotResponse> => {
   const response = await httpClient.get<ApiResponse<OrderLotProduct[]>>(
     `${API_ENDPOINTS.ORDER_LOTS}/${lotNumber}`,
+  );
+  return response.data;
+};
+
+export const fetchGroupedProductsByLotNumber = async (
+  lotNumber: string,
+): Promise<OrderLotProductGroupsResponse> => {
+  const encodedLotNumber = encodeURIComponent(lotNumber);
+  const response = await httpClient.get<OrderLotProductGroupsResponse>(
+    `${API_ENDPOINTS.ORDER_LOT_PRODUCTS_GROUPED}/${encodedLotNumber}/products/grouped-by-code`,
   );
   return response.data;
 };

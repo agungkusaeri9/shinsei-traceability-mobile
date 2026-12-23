@@ -12,17 +12,17 @@ import { CheckCircle2, Factory } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { SmtStackParamList } from '../../../types';
-import { colors, shadows } from '../../../theme';
+import { colors } from '../../../theme';
 import SmtHeader from '../components/SmtHeader';
 import Button from '../../../components/Button';
 import Input from '../../../components/Input';
 import InlineDropdown from '../../warehouse/components/InlineDropdown';
 import InfoBanner from '../../warehouse/components/InfoBanner';
-import DetailRow from '../../../components/DetailRow';
 import LoadingRow from '../../../components/LoadingRow';
 import FinishedView from '../../../components/FinishedView';
 import { useSmtFinishFlow } from '../hooks/useSmtFinishFlow';
 import { smtProcessColors } from '../constants/processColors';
+import ProductGroupSection from '../components/ProductGroupSection';
 
 type Props = {
   navigation: NativeStackNavigationProp<SmtStackParamList, 'Finish'>;
@@ -37,21 +37,18 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
     lotSearch,
     refreshing,
     selectedLotNumber,
-    availableProducts,
-    selectedProduct,
-    printCount,
-    printCountError,
+    productGroups,
+    stkCount,
+    stkCountError,
     loadingOrderDetail,
     isSubmitting,
     isSuccess,
     lotOptions,
-    productOptions,
     onRefresh,
     handleLotSearchChange,
     handleLoadMoreLots,
     handleLotSelection,
-    handleProductSelection,
-    handlePrintCountChange,
+    handleStkCountChange,
     handleSubmitFinish,
     handleReset,
   } = useSmtFinishFlow();
@@ -145,64 +142,39 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
               <LoadingRow text="Memuat detail Order Lot..." />
             )}
 
-            {selectedProduct && !loadingOrderDetail && selectedLotNumber && (
-              <>
-                {availableProducts.length > 1 && (
-                  <InlineDropdown
-                    label="Pilih Product"
-                    options={productOptions}
-                    selectedValue={String(selectedProduct.id)}
-                    onSelect={handleProductSelection}
-                    placeholder="Pilih Product..."
-                  />
-                )}
-
-                <View style={styles.confirmationCard}>
-                  <Text style={styles.cardTitle}>
-                    Konfirmasi Data Order Lot
-                  </Text>
-
-                  <DetailRow label="Lot Number" value={selectedLotNumber} />
-                  <DetailRow
-                    label="Customer"
-                    value={selectedProduct.customerName ?? '-'}
-                  />
-                  <DetailRow
-                    label="Model"
-                    value={selectedProduct.name ?? '-'}
-                  />
-                  <DetailRow
-                    label="Product Code"
-                    value={selectedProduct.code ?? '-'}
-                  />
-                  {selectedProduct.description ? (
-                    <DetailRow
-                      label="Description"
-                      value={selectedProduct.description}
+            {productGroups.length > 0 &&
+              !loadingOrderDetail &&
+              selectedLotNumber && (
+                <>
+                  <Text style={styles.sectionTitle}>Product dalam Lot</Text>
+                  {productGroups.map((group, index) => (
+                    <ProductGroupSection
+                      key={`${group.code}-${index}`}
+                      group={group}
+                      initiallyExpanded={index === 0}
                     />
-                  ) : null}
-                </View>
+                  ))}
 
-                <Input
-                  label="Print Count *"
-                  value={printCount}
-                  onChangeText={handlePrintCountChange}
-                  placeholder="Masukkan jumlah print"
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  error={printCountError}
-                  containerStyle={styles.printCountInput}
-                />
+                  <Input
+                    label="STK Count *"
+                    value={stkCount}
+                    onChangeText={handleStkCountChange}
+                    placeholder="Masukkan jumlah STK"
+                    keyboardType="number-pad"
+                    returnKeyType="done"
+                    error={stkCountError}
+                    containerStyle={styles.stkCountInput}
+                  />
 
-                <Button
-                  title="Submit Finish SMT"
-                  onPress={handleSubmitFinish}
-                  isLoading={isSubmitting}
-                  disabled={isSubmitting}
-                  style={styles.submitBtn}
-                />
-              </>
-            )}
+                  <Button
+                    title="Submit Finish SMT"
+                    onPress={handleSubmitFinish}
+                    isLoading={isSubmitting}
+                    disabled={isSubmitting}
+                    style={styles.submitBtn}
+                  />
+                </>
+              )}
           </>
         )}
       </ScrollView>
@@ -213,27 +185,17 @@ const FinishScreen: React.FC<Props> = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scrollContent: { padding: 20, paddingBottom: 40 },
-  confirmationCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: 16,
-    marginTop: 16,
-    ...shadows.sm,
-  },
-  cardTitle: {
+  sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
-    marginBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: `${colors.textMuted}20`,
-    paddingBottom: 8,
+    marginTop: 16,
   },
   submitBtn: {
     marginTop: 20,
     paddingVertical: 12,
   },
-  printCountInput: {
+  stkCountInput: {
     marginTop: 16,
     marginBottom: 0,
   },
