@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useKeyenceScanner } from '../../../hooks/useKeyenceScanner';
 import { showError, showSuccess } from '../../../services/toastService';
-import { extractPartNo } from '../../../utils/barcode';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import {
   createPartAcceptance,
@@ -72,9 +71,9 @@ export const usePartAcceptanceFlow = () => {
     async (overrideValue?: string) => {
       const rawValue =
         overrideValue !== undefined ? overrideValue : inputValueRef.current;
-      const targetValue = extractPartNo(rawValue);
+      const targetValue = rawValue;
 
-      if (!targetValue) {
+      if (!targetValue.trim()) {
         showError('Masukkan Part No terlebih dahulu');
         return;
       }
@@ -123,6 +122,7 @@ export const usePartAcceptanceFlow = () => {
   );
 
   useKeyenceScanner({
+    preserveRawValue: true,
     onScan: value => {
       if (step !== 'search' || isSearching || scanBusyRef.current) {
         return;

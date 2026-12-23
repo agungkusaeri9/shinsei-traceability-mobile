@@ -19,6 +19,7 @@ export const useQaFinishFlow = () => {
   const [lotProducts, setLotProducts] = useState<OrderLotProduct[]>([]);
   const [isCheckingLot, setIsCheckingLot] = useState(false);
   const [scannedBox, setScannedBox] = useState('');
+  const [boxError, setBoxError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSubmitted, setLastSubmitted] = useState<SubmittedData | null>(
     null,
@@ -28,6 +29,7 @@ export const useQaFinishFlow = () => {
     setScannedLot('');
     setLotProducts([]);
     setScannedBox('');
+    setBoxError(null);
     if (clearLastSubmitted) {
       setLastSubmitted(null);
     }
@@ -46,7 +48,9 @@ export const useQaFinishFlow = () => {
       setLastSubmitted({ lotRaw: lotNumber, boxRaw: boxName });
       resetScan(false);
     } catch (error) {
-      showError(getErrorMessage(error, 'Gagal finish QA'));
+      const message = getErrorMessage(error, 'Gagal finish QA');
+      setBoxError(message);
+      showError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -70,8 +74,7 @@ export const useQaFinishFlow = () => {
           showSuccess(`Lot ditemukan: ${lotNumber}`, 'Lot Terverifikasi');
         } else {
           showError(
-            response.message ||
-              `Order lot with number ${lotNumber} not found.`,
+            response.message || `Order lot with number ${lotNumber} not found.`,
           );
         }
       } catch (error) {
@@ -89,6 +92,7 @@ export const useQaFinishFlow = () => {
     }
 
     setScannedBox(raw);
+    setBoxError(null);
     showSuccess(
       'Box berhasil di-scan. Mengirim otomatis...',
       'Mengirim Otomatis',
@@ -106,6 +110,7 @@ export const useQaFinishFlow = () => {
     lotProducts,
     isCheckingLot,
     scannedBox,
+    boxError,
     isSubmitting,
     lastSubmitted,
     handleReset,

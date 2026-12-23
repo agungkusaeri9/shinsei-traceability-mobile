@@ -1,7 +1,20 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { ScanBarcode, CheckCircle2, RefreshCw } from 'lucide-react-native';
+import {
+  ActivityIndicator,
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
+import {
+  ScanBarcode,
+  CheckCircle2,
+  CircleX,
+  RefreshCw,
+} from 'lucide-react-native';
 import { colors, shadows } from '../../../theme';
+
+type ScanZoneStatus = 'idle' | 'pending' | 'success' | 'error';
 
 type Props = {
   label: string;
@@ -10,6 +23,8 @@ type Props = {
   onPress?: () => void;
   accentColor?: string;
   placeholder?: string;
+  status?: ScanZoneStatus;
+  errorMessage?: string | null;
 };
 
 const ScanZone: React.FC<Props> = ({
@@ -19,8 +34,17 @@ const ScanZone: React.FC<Props> = ({
   onPress,
   accentColor = colors.indigo,
   placeholder = 'Arahkan scanner ke barcode',
+  status,
+  errorMessage,
 }) => {
   const isScanned = !!scannedValue;
+  const effectiveStatus = status ?? (isScanned ? 'success' : 'idle');
+  const statusColor =
+    effectiveStatus === 'error'
+      ? colors.danger
+      : effectiveStatus === 'success'
+      ? colors.success
+      : accentColor;
 
   return (
     <TouchableOpacity
@@ -28,20 +52,20 @@ const ScanZone: React.FC<Props> = ({
       onPress={onPress}
       style={[
         styles.card,
-        isScanned
-          ? styles.cardDone
-          : [styles.cardEmpty, { borderColor: `${accentColor}50` }],
+        effectiveStatus === 'success' && styles.cardDone,
+        effectiveStatus === 'error' && styles.cardError,
+        effectiveStatus === 'pending' && [
+          styles.cardPending,
+          { borderColor: `${accentColor}50` },
+        ],
+        effectiveStatus === 'idle' && [
+          styles.cardEmpty,
+          { borderColor: `${accentColor}50` },
+        ],
       ]}
     >
       <View style={styles.headerRow}>
-        <Text
-          style={[
-            styles.label,
-            { color: isScanned ? colors.success : accentColor },
-          ]}
-        >
-          {label}
-        </Text>
+        <Text style={[styles.label, { color: statusColor }]}>{label}</Text>
         {isScanned && onReset && (
           <TouchableOpacity
             onPress={onReset}
@@ -53,16 +77,29 @@ const ScanZone: React.FC<Props> = ({
       </View>
 
       {isScanned ? (
-        <View style={styles.valueRow}>
-          <CheckCircle2 color={colors.success} size={18} />
-          <Text style={styles.value} numberOfLines={2}>
-            {scannedValue}
-          </Text>
-        </View>
+        <>
+          <View style={styles.valueRow}>
+            {effectiveStatus === 'pending' ? (
+              <ActivityIndicator color={statusColor} size="small" />
+            ) : effectiveStatus === 'error' ? (
+              <CircleX color={colors.danger} size={18} />
+            ) : (
+              <CheckCircle2 color={colors.success} size={18} />
+            )}
+            <Text style={styles.value} numberOfLines={2}>
+              {scannedValue}
+            </Text>
+          </View>
+          {effectiveStatus === 'error' && errorMessage ? (
+            <Text style={styles.errorText}>{errorMessage}</Text>
+          ) : null}
+        </>
       ) : (
         <View style={styles.emptyRow}>
           <ScanBarcode color={accentColor} size={22} />
-          <Text style={[styles.hint, { color: accentColor }]}>{placeholder}</Text>
+          <Text style={[styles.hint, { color: accentColor }]}>
+            {placeholder}
+          </Text>
         </View>
       )}
     </TouchableOpacity>
@@ -79,6 +116,14 @@ const styles = StyleSheet.create({
   cardDone: {
     borderWidth: 1,
     borderColor: `${colors.success}40`,
+  },
+  cardError: {
+    borderWidth: 1.5,
+    borderColor: `${colors.danger}70`,
+    backgroundColor: `${colors.danger}08`,
+  },
+  cardPending: {
+    borderWidth: 1.5,
   },
   cardEmpty: {
     borderWidth: 1.5,
@@ -106,6 +151,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.textPrimary,
+  },
+  errorText: {
+    marginTop: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.danger,
   },
   emptyRow: {
     flexDirection: 'row',

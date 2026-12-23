@@ -8,11 +8,13 @@ import { getErrorMessage } from '../utils/errorMessage';
 type UseKeyenceScannerOptions = {
   onScan: (value: string) => void;
   enabled?: boolean;
+  preserveRawValue?: boolean;
 };
 
 export const useKeyenceScanner = ({
   onScan,
   enabled = true,
+  preserveRawValue = false,
 }: UseKeyenceScannerOptions) => {
   const onScanRef = useRef(onScan);
   onScanRef.current = onScan;
@@ -29,8 +31,8 @@ export const useKeyenceScanner = ({
 
       let active = true;
       const unsubscribe = keyenceScanner.subscribe(event => {
-        const value = event.data.trim();
-        if (active && value) {
+        const value = preserveRawValue ? event.data : event.data.trim();
+        if (active && value.trim()) {
           onScanRef.current(value);
         }
       });
@@ -55,6 +57,6 @@ export const useKeyenceScanner = ({
         unsubscribe();
         keyenceScanner.release().catch(() => undefined);
       };
-    }, [enabled]),
+    }, [enabled, preserveRawValue]),
   );
 };
